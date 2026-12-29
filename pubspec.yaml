@@ -70,6 +70,10 @@ flutter:
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
     - assets/fonts/NotoSansArabic-OFL.txt
+    # Лицензии внешних модулей OlcRTC/StormDNS и их NOTICE.
+    - assets/licenses/OlcRTC-LICENSE.txt
+    - assets/licenses/OlcRTC-NOTICE.txt
+    - assets/licenses/StormDNS-LICENSE.txt
 
   # Шрифты встроены в APK (см. tools/fetch_fonts.ps1), чтобы текст не зависел
   # от сети и набора шрифтов ОС. Inter/JetBrains — Latin+Cyrillic,

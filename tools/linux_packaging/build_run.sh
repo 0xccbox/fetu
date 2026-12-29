@@ -5,12 +5,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-APP_DIR="" SERVICE="" CORE="" VERSION="" TAG="" OUT=""
+APP_DIR="" SERVICE="" CORE="" MODULES="" VERSION="" TAG="" OUT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --app) APP_DIR="$2"; shift 2 ;;
     --service) SERVICE="$2"; shift 2 ;;
     --core) CORE="$2"; shift 2 ;;
+    --modules) MODULES="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --tag) TAG="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
@@ -18,7 +19,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$APP_DIR" ] && [ -n "$SERVICE" ] && [ -n "$CORE" ] && [ -n "$VERSION" ] && [ -n "$TAG" ] && [ -n "$OUT" ] || {
-  echo "usage: $0 --app DIR --service BIN --core BIN --version X --tag vY --out DIR" >&2
+  echo "usage: $0 --app DIR --service BIN --core BIN --version X --tag vY --out DIR [--modules DIR]" >&2
   exit 2
 }
 [ -x "$APP_DIR/fetu" ] || { echo "no launcher $APP_DIR/fetu" >&2; exit 1; }
@@ -30,6 +31,14 @@ trap 'rm -rf "$WORK"' EXIT
 PAYLOAD="$WORK/payload"
 mkdir -p "$PAYLOAD/app" "$PAYLOAD/service/core"
 cp -a "$APP_DIR/." "$PAYLOAD/app/"
+if [ -n "$MODULES" ]; then
+  [ -x "$MODULES/olcrtc" ] && [ -x "$MODULES/stormdns" ] || { echo "no modules binaries in $MODULES" >&2; exit 1; }
+  install -d -m 755 "$PAYLOAD/app/modules"
+  install -m 755 "$MODULES/olcrtc" "$MODULES/stormdns" "$PAYLOAD/app/modules/"
+fi
+install -m 644 "$REPO_ROOT/NOTICE" "$PAYLOAD/app/NOTICE"
+install -d -m 755 "$PAYLOAD/app/licenses"
+install -m 644 "$REPO_ROOT/assets/licenses/"*.txt "$PAYLOAD/app/licenses/"
 chmod 755 "$PAYLOAD/app/fetu"
 find "$PAYLOAD/app" -type d -exec chmod 755 {} +
 find "$PAYLOAD/app" -type f -exec chmod go-w {} +

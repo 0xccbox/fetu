@@ -69,7 +69,7 @@ fi
 rm -rf "$APP_DIR"
 install -d -m 755 -o root -g root "$APP_DIR"
 if [ "$APP_SOURCE" = "$BUNDLE_DIR" ]; then
-  for item in fetu lib data AppRun; do
+  for item in fetu lib data AppRun modules NOTICE licenses; do
     if [ -e "$BUNDLE_DIR/$item" ]; then
       cp -a "$BUNDLE_DIR/$item" "$APP_DIR/"
     fi

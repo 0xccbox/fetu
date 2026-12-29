@@ -1,0 +1,27 @@
+Fetu
+Copyright (C) Fetu contributors
+Licensed under the GNU General Public License v3.0 or later (see LICENSE).
+
+Fetu can launch the following optional external transport modules as separate
+sidecar executables. They are not linked into Fetu or sing-box-lx; their
+license texts are distributed with the app in assets/licenses/ and alongside
+desktop packages.
+
+OlcRTC (Ghostlane fork)
+  https://github.com/ghostlane-project/olcrtc
+  Copyright 2026 olcRTC contributors
+  Derived from https://github.com/openlibrecommunity/olcrtc
+  Licensed under the Apache License, Version 2.0.
+  Full license: assets/licenses/OlcRTC-LICENSE.txt
+  Notice and third-party component list: assets/licenses/OlcRTC-NOTICE.txt
+
+StormDNS
+  https://github.com/nullroute1970/StormDNS
+  Copyright (c) 2026 Amin Mahmoudi (MasterDnsVPN)
+  Modifications Copyright (c) 2026 NullRoute1970
+  Licensed under the MIT License.
+  Full license and attribution: assets/licenses/StormDNS-LICENSE.txt
+
+The sing-box-lx core and other third-party dependencies retain their own
+licenses; see the in-app open-source licenses page and the corresponding
+upstream projects.

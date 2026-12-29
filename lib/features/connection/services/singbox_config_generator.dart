@@ -6,6 +6,7 @@ library;
 
 import 'dart:convert';
 
+import '../../../core/transports/transport_module_runtime.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../servers/models/network_profile.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
@@ -14,10 +15,13 @@ import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'singbox_extra_outbounds.dart';
+import 'singbox_masque_builder.dart';
+import 'singbox_module_builder.dart';
 import 'singbox_multiplex_builder.dart';
 import 'singbox_routing_builder.dart';
 import 'singbox_tls_builder.dart';
 import 'singbox_transport_builder.dart';
+import 'singbox_trusttunnel_builder.dart';
 import 'singbox_wireguard_builder.dart';
 
 /// Генератор sing-box-lx конфигурации.
@@ -29,8 +33,17 @@ class SingBoxConfigGenerator {
   /// влияют. Вызывается для каждого кандидата при переключении и failover.
   static bool canGenerate(ServerNode node, {ServerNode? relayNode}) {
     try {
+      if (node.isModuleTransport) {
+        if (relayNode != null) return false;
+        SingBoxModuleBuilder.validateNode(node);
+        return true;
+      }
       if (relayNode != null) {
-        _buildProxyOutbounds(relayNode, tag: 'relay');
+        if (relayNode.isModuleTransport) {
+          SingBoxModuleBuilder.validateNode(relayNode);
+        } else {
+          _buildProxyOutbounds(relayNode, tag: 'relay');
+        }
       }
       final detourTag = relayNode != null ? 'relay' : null;
       if (_isEndpointProtocol(node.protocol)) {
@@ -62,12 +75,27 @@ class SingBoxConfigGenerator {
     RoutingSnapshot? routing,
     ServerNode? relayNode,
     int? tunMtu,
+    Map<String, TransportModuleEndpoint> moduleEndpoints = const {},
+    Map<String, List<String>> moduleDnsServers = const {},
   }) {
+    if (node.isModuleTransport && relayNode != null) {
+      throw ConfigGenerationException(
+        'Module transport cannot be used as cascaded exit',
+        protocol: node.protocol,
+        failure: ConfigGenerationFailure.unsupportedProtocol,
+      );
+    }
     final endpoints = <Map<String, dynamic>>[];
     final outbounds = <Map<String, dynamic>>[];
 
     if (relayNode != null) {
-      outbounds.addAll(_buildProxyOutbounds(relayNode, tag: 'relay'));
+      outbounds.addAll(
+        _buildProxyOutbounds(
+          relayNode,
+          tag: 'relay',
+          moduleEndpoints: moduleEndpoints,
+        ),
+      );
     }
 
     final detourTag = relayNode != null ? 'relay' : null;
@@ -77,7 +105,12 @@ class SingBoxConfigGenerator {
       );
     } else {
       outbounds.addAll(
-        _buildProxyOutbounds(node, tag: 'proxy', detour: detourTag),
+        _buildProxyOutbounds(
+          node,
+          tag: 'proxy',
+          detour: detourTag,
+          moduleEndpoints: moduleEndpoints,
+        ),
       );
     }
 
@@ -100,6 +133,11 @@ class SingBoxConfigGenerator {
         routing: routing,
         splitRules: splitRules,
         ruleSets: ruleSets,
+        moduleBypassRules: SingBoxModuleBuilder.buildRouteBypassRules(
+          exitNode: node,
+          relayNode: relayNode,
+          dnsServersByModule: moduleDnsServers,
+        ),
       ),
     };
 
@@ -157,6 +195,7 @@ class SingBoxConfigGenerator {
     ServerNode node, {
     required String tag,
     String? detour,
+    Map<String, TransportModuleEndpoint> moduleEndpoints = const {},
   }) {
     if (!node.protocol.coreSupported) {
       throw ConfigGenerationException(
@@ -177,6 +216,16 @@ class SingBoxConfigGenerator {
         _generateVlessOutbound(node, tag),
       ProtocolType.anytls => _generateAnyTlsOutbound(node, tag),
       ProtocolType.naive => _generateNaiveOutbound(node, tag),
+      ProtocolType.trusttunnel => SingBoxTrustTunnelBuilder.build(node, tag),
+      ProtocolType.masque => SingBoxMasqueBuilder.build(node, tag),
+      ProtocolType.olcrtc ||
+      ProtocolType.stormdns =>
+        SingBoxModuleBuilder.buildOutboundForNode(
+          node,
+          tag,
+          moduleEndpoints,
+          detour: detour,
+        ),
       ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
       ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
       ProtocolType.trojan => SingBoxExtraOutbounds.trojan(node, tag),

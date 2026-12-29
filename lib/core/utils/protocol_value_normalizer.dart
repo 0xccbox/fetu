@@ -64,6 +64,21 @@ abstract final class ProtocolValueNormalizer {
     return const <String>[];
   }
 
+  static const Set<String> _networkTypes = {'tcp', 'udp'};
+
+  /// Нормализует `network`/`network_list` ядра (`tcp`/`udp`).
+  ///
+  /// Возвращает строку для одного значения, список для нескольких и `null`,
+  /// если список пуст или содержит неизвестную сеть.
+  static Object? networkList(Object? raw) {
+    final values = [
+      for (final value in stringList(raw)) value.toLowerCase(),
+    ];
+    if (values.isEmpty) return null;
+    if (values.any((value) => !_networkTypes.contains(value))) return null;
+    return values.length == 1 ? values.first : values;
+  }
+
   /// Нормализует диапазоны портов для Hysteria 2 `server_ports` (`a-b` → `a:b`, `p` → `p:p`)
   /// с проверкой границ `1 <= start <= end <= 65535`.
   static List<String> serverPorts(Object? raw) {

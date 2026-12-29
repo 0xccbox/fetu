@@ -70,6 +70,9 @@ class NodeProtocol {
       'naiveproxy' => 'naive',
       'any-tls' => 'anytls',
       'shadow-tls' => 'shadowtls',
+      'tt' || 'trust-tunnel' => 'trusttunnel',
+      'olc-rtc' => 'olcrtc',
+      'storm-dns' || 'masterdns' => 'stormdns',
       _ => value,
     };
   }
@@ -159,6 +162,7 @@ class NodeProtocol {
       'service_name',
       'private_key',
       'client_private_key',
+      'public_key',
       'peer_public_key',
       'server_public_key',
       'pre_shared_key',
@@ -213,6 +217,63 @@ class NodeProtocol {
       'ech_query_server_name',
       'multiplex',
       'mux',
+      'health_check',
+      'network',
+      'network_list',
+      'profile',
+      'vhttp',
+      'ipv6',
+      'uri',
+      'keep_alive_period',
+      'idle_timeout',
+      'disable_sni',
+      'anti_dpi',
+      'upstream_protocol',
+      'certificate',
+      'certificate_path',
+      'dns_upstreams',
+      'provider',
+      'room_id',
+      'channel_id',
+      'key',
+      'udp',
+      'crypto_key',
+      'encryption_key',
+      'dns_server',
+      'dns_servers',
+      'vp8_fps',
+      'vp8_batch_size',
+      'sei_fps',
+      'sei_batch_size',
+      'sei_fragment_size',
+      'sei_ack_timeout_ms',
+      'video_width',
+      'video_height',
+      'video_fps',
+      'video_codec',
+      'video_qr_size',
+      'video_qr_recovery',
+      'video_tile_module',
+      'video_tile_rs',
+      'direct_rules',
+      'liveness_interval',
+      'liveness_timeout',
+      'liveness_failures',
+      'max_session_duration',
+      'debug',
+      'engine_name',
+      'engine_url',
+      'engine_token',
+      'token',
+      'auth_token',
+      'domains',
+      'encryption_method',
+      'data_encryption_method',
+      'resolvers',
+      'query_type',
+      'startup_mode',
+      'resolver_balancing_strategy',
+      'mimo',
     };
     final extracted = <String, dynamic>{
       for (final key in known)
@@ -268,6 +329,18 @@ class NodeProtocol {
   /// Есть ли у протокола блок Reality.
   bool get hasReality => reality.isNotEmpty;
 
+  /// Поддерживает ли конкретный профиль TCP-транспорт (для TCP-зонда).
+  bool get supportsTcp {
+    final type = protocolType;
+    return type?.supportsTcpForConfig(credentials) ?? false;
+  }
+
+  /// Работает ли конкретный профиль только через UDP (без TCP-fallback).
+  bool get isUdpOnly {
+    final type = protocolType;
+    return type?.isUdpOnlyForConfig(credentials) ?? false;
+  }
+
   /// Маппинг на [ProtocolType] приложения.
   ///
   /// `null` — тип пока не поддерживается клиентом.
@@ -288,6 +361,10 @@ class NodeProtocol {
       'vmess' => ProtocolType.vmess,
       'shadowtls' => ProtocolType.shadowTls,
       'trojan' => ProtocolType.trojan,
+      'trusttunnel' => ProtocolType.trusttunnel,
+      'masque' => ProtocolType.masque,
+      'olcrtc' => ProtocolType.olcrtc,
+      'stormdns' => ProtocolType.stormdns,
       _ => null,
     };
   }
@@ -299,6 +376,12 @@ class NodeProtocol {
   /// в подписи канала.
   String? get channelTransport {
     final normalizedType = normalizeType(type);
+    if (normalizedType == 'olcrtc') {
+      final raw = credentials['transport'] ?? credentials['net_transport'];
+      if (raw is! String) return null;
+      final value = raw.trim().toLowerCase();
+      return value.isEmpty ? null : value;
+    }
     if (normalizedType != 'vless' && normalizedType != 'vmess') return null;
     final raw = credentials['transport'];
     if (raw is! String) return 'tcp';

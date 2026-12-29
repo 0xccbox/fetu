@@ -6,6 +6,7 @@ library;
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'panel_extra_protocol_parser.dart';
 import 'panel_protocol_helpers.dart';
 import 'panel_wireguard_mapper.dart';
 import 'panel_yaml_proxies_reader.dart';
@@ -32,6 +33,16 @@ abstract final class PanelYamlSubscriptionParser {
     final type =
         ProtocolValueNormalizer.nonEmptyString(entry['type'])?.toLowerCase();
     if (type == null) return null;
+    if (type == 'olcrtc' || type == 'stormdns') {
+      final moduleName = UriNodeMerger.cleanNodeName(
+        PanelProtocolHelpers.scalarString(entry['name']) ?? type,
+      );
+      return PanelExtraProtocolParser.parseModuleOutbound(
+        entry,
+        type,
+        name: moduleName,
+      );
+    }
     final host = ProtocolValueNormalizer.nonEmptyString(entry['server']);
     final port = PanelProtocolHelpers.validPort(entry['port']);
     if (host == null || port == null) return null;

@@ -16,7 +16,7 @@ FEATURES
 • Right-to-left layouts for Urdu, Persian and Arabic.
 
 PROTOCOLS
-VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · XHTTP · Vision · TLS Fragment.
+VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · TrustTunnel · MASQUE · XHTTP · Vision · TLS Fragment.
 
 SUBSCRIPTIONS
 URI lists, sing-box JSON, Xray JSON, Clash/Mihomo YAML, Base64; Fetu Subscription JSON v2 — smart-selection hints, health checks, dashboard tiles and failover cascades.

@@ -233,6 +233,9 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<String?> getLastError() async => null;
 
   @override
+  Future<String?> getNativeLibraryDir() async => null;
+
+  @override
   Future<List<String>> getCoreLogs() async => List.unmodifiable(_coreLogs);
 
   @override

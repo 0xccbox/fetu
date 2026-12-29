@@ -330,6 +330,7 @@ class SingBoxRoutingBuilder {
     RoutingSnapshot? routing,
     List<SplitRule> splitRules = const <SplitRule>[],
     List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
+    List<Map<String, dynamic>> moduleBypassRules = const [],
   }) {
     final mode = routing?.mode ?? RoutingMode.global;
     final bypassLocal = routing?.bypassLocalNetwork ?? false;
@@ -391,7 +392,10 @@ class SingBoxRoutingBuilder {
       }
     }
     final rules = <Map<String, dynamic>>[
-      ..._baseRouteRules,
+      // Sniff → bypass модулей → hijack-dns/multicast: DNS StormDNS идёт напрямую.
+      _baseRouteRules.first,
+      ...moduleBypassRules,
+      ..._baseRouteRules.skip(1),
       if (rejectStun) _stunRejectRule,
       if (blockStunPorts) ..._stunPortRejectRules,
       if (strictIsolation && !ipv6Enabled)

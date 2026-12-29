@@ -1,5 +1,6 @@
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
+import 'package:fetu/features/subscription/models/node_domain_entry.dart';
 import 'package:fetu/features/subscription/models/node_entry.dart';
 import 'package:fetu/features/subscription/models/node_protocol.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
@@ -120,6 +121,93 @@ void main() {
     expect(sample.latencyMs, 25);
     expect(probed, contains('cdn.example:8443'));
     expect(probed, isNot(contains('door.example:8443')));
+  });
+
+  test('UDP-only TrustTunnel/MASQUE не получают TCP-зонд', () async {
+    const udpOnly = SubscriptionNode(
+      id: 'udp-only',
+      name: 'UDP only',
+      protocols: [
+        NodeProtocol(
+          type: 'trusttunnel',
+          port: 443,
+          credentials: {
+            'username': 'u',
+            'password': 'p',
+            'tls_sni': 'vpn.example',
+            'quic': true,
+          },
+        ),
+        NodeProtocol(
+          type: 'masque',
+          port: 443,
+          credentials: {
+            'profile': 'standard',
+            'vhttp': 'h3',
+            'ip': '172.16.0.2',
+            'uri': 'https://masque.example/.well-known/masque/ip/*/*/',
+          },
+        ),
+      ],
+    );
+    var probed = 0;
+    final ping = PingService(
+      tcpProbe: (host, port, _) async {
+        probed++;
+        return const Duration(milliseconds: 10);
+      },
+    );
+
+    expect(PingService.hasTcpPorts(udpOnly), isFalse);
+    final sample = await ping.measureNode(udpOnly);
+    expect(sample.isReachable, isFalse);
+    expect(await ping.measureProtocols(udpOnly), isEmpty);
+    expect(probed, 0);
+  });
+
+  test('TCP-capable TrustTunnel/MASQUE профили пингуются', () async {
+    const tcpCapable = SubscriptionNode(
+      id: 'tcp-capable',
+      name: 'TCP capable',
+      domains: [
+        NodeDomainEntry(address: 'vpn.example', priority: 1),
+      ],
+      protocols: [
+        NodeProtocol(
+          type: 'trusttunnel',
+          port: 443,
+          credentials: {
+            'username': 'u',
+            'password': 'p',
+            'tls_sni': 'vpn.example',
+          },
+        ),
+        NodeProtocol(
+          type: 'masque',
+          port: 8443,
+          credentials: {
+            'profile': 'cloudflare',
+            'vhttp': 'auto',
+            'private_key': 'k',
+            'public_key': 'p',
+            'ip': '172.16.0.2',
+          },
+        ),
+      ],
+    );
+    final probed = <String>[];
+    final ping = PingService(
+      tcpProbe: (host, port, _) async {
+        probed.add('$host:$port');
+        return const Duration(milliseconds: 25);
+      },
+    );
+
+    expect(PingService.hasTcpPorts(tcpCapable), isTrue);
+    final protocols = await ping.measureProtocols(tcpCapable);
+    expect(probed, containsAll(['vpn.example:443', 'vpn.example:8443']));
+    expect(protocols[ProtocolType.trusttunnel], 25);
+    expect(protocols[ProtocolType.masque], 25);
   });
 
   test('порт протокола вне диапазона 1..65535 не пингуется', () async {

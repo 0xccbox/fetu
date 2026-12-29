@@ -83,6 +83,7 @@ class NetworkHintRule {
   /// через Cronet и не принимает fragment/utls, поэтому для него меняется
   /// только порт.
   ServerNode applyToNode(ServerNode node) {
+    if (node.isModuleTransport) return node;
     final port = recommendedPort;
     final wantsTls = tlsFragment ||
         recordFragment != null ||
@@ -129,7 +130,9 @@ class NetworkHintRule {
         ProtocolType.vmess ||
         ProtocolType.anytls ||
         ProtocolType.shadowTls ||
-        ProtocolType.trojan =>
+        ProtocolType.trojan ||
+        ProtocolType.trusttunnel ||
+        ProtocolType.masque =>
           true,
         _ => false,
       };

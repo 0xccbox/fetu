@@ -114,6 +114,7 @@ class NetworkProfileMemory {
   /// Выбирает лучший протокол для текущей сети из списка доступных [candidates].
   Future<ProtocolType> selectBestProtocol(
     List<ProtocolType> candidates, {
+    Iterable<ServerNode>? channelNodes,
     String? fingerprint,
     DateTime? now,
     NetworkSnapshot? snapshot,
@@ -130,7 +131,11 @@ class NetworkProfileMemory {
       // Готовый снимок сети от наблюдателя избавляет от повторного зонда.
       final effectiveSnapshot = snapshot ?? await currentSnapshot();
       if (effectiveSnapshot.kind.isCellular) {
-        final firstTcp = candidates.where((p) => p.isTcp).firstOrNull;
+        final tcpProtocols = <ProtocolType>{
+          for (final node in channelNodes ?? const <ServerNode>[])
+            if (node.supportsTcp && node.protocol.coreSupported) node.protocol,
+        };
+        final firstTcp = candidates.where(tcpProtocols.contains).firstOrNull;
         if (firstTcp != null) return firstTcp;
       }
       return candidates.first;

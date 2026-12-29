@@ -398,9 +398,9 @@ class ProtocolHealthMonitor {
     final bypass = _bypassTcpProbe;
     if (bypass == null) return null;
     final probeNode =
-        target ?? (!node.protocol.isTcp ? _canaryTarget : null) ?? node;
+        target ?? (!node.supportsTcp ? _canaryTarget : null) ?? node;
     final port = tcpPort ??
-        (probeNode.protocol.isTcp
+        (probeNode.supportsTcp
             ? ((probeNode.config['port'] as int?) ??
                 (probeNode.config['server_port'] as int?) ??
                 _canaryTcpPort)

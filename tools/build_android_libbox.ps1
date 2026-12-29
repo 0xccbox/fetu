@@ -15,7 +15,8 @@ $ndkRevision = '26.3.11579264'
 $bindingGenerator = 'github.com/sagernet/gomobile@v0.1.12'
 $generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='
 # Shared libbox tags live in tools/singbox_lx_libbox_tags.txt (without unused OpenVPN,
-# OpenConnect, TrustTunnel, Tailscale tags, without with_clash_api and with_lxd).
+# OpenConnect, Tailscale tags, without with_clash_api and with_lxd). TrustTunnel
+# is included because Fetu exposes it in the UI.
 # NaiveProxy is included by default like the official AAR; -WithoutNaive omits it.
 $tagsFile = Join-Path $PSScriptRoot 'singbox_lx_libbox_tags.txt'
 $tags = (Get-Content -LiteralPath $tagsFile -Raw).Trim()

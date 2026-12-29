@@ -342,9 +342,7 @@ class PingService {
     SubscriptionNode node,
   ) {
     final fallbackHost = _nonEmptyHost(node.primaryAddress);
-    final tcp = node.protocols
-        .where((p) => p.protocolType?.isTcp == true)
-        .toList()
+    final tcp = node.protocols.where((p) => p.supportsTcp).toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
     final entries = node.entries;
     if (entries.isNotEmpty) {

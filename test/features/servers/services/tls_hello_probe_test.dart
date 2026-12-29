@@ -53,6 +53,28 @@ void main() {
     final udp = SubscriptionNode.fromJson(udpOnlyNode());
     expect(extractServerProbeTargets(udp), isEmpty);
 
+    const quicOnly = SubscriptionNode(
+      id: 'quic-only',
+      name: 'QUIC only',
+      protocols: [
+        NodeProtocol(
+          type: 'trusttunnel',
+          port: 443,
+          credentials: {'username': 'u', 'password': 'p', 'quic': true},
+        ),
+        NodeProtocol(
+          type: 'masque',
+          port: 443,
+          credentials: {
+            'profile': 'standard',
+            'vhttp': 'auto',
+            'ip': '1.2.3.4',
+          },
+        ),
+      ],
+    );
+    expect(extractServerProbeTargets(quicOnly), isEmpty);
+
     const node = SubscriptionNode(
       id: 'dual-sni',
       name: 'Dual',

@@ -4,6 +4,7 @@ import 'package:fetu/app.dart';
 import 'package:fetu/core/app/startup_recovery_app.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
+import 'package:fetu/core/licenses/third_party_licenses.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/secure_storage_setup.dart';
@@ -15,6 +16,7 @@ void main() {
   runZonedGuarded<void>(
     () {
       WidgetsFlutterBinding.ensureInitialized();
+      registerThirdPartyLicenses();
       FlutterError.onError = (_) {
         CoreEventLog.instance
             .record('flutter', CoreLogLevel.error, 'framework_error');

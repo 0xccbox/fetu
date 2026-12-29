@@ -87,6 +87,20 @@ func TestValidateAcceptsCompatibilityOutbounds(t *testing.T) {
 	}
 }
 
+func TestValidateAcceptsTrustTunnelAndMasqueOutbounds(t *testing.T) {
+	const tun = `"inbounds":[{"type":"tun","tag":"t","address":["172.31.250.1/30"],"auto_route":true}]`
+	cases := map[string]string{
+		"trusttunnel": `{"type":"trusttunnel","tag":"proxy","server":"vpn.example.com","server_port":443,"username":"u","password":"p","tls":{"enabled":true,"server_name":"vpn.example.com","utls":{"enabled":true,"fingerprint":"chrome"}}}`,
+		"masque":      `{"type":"masque","tag":"proxy","server":"masque.example.com","server_port":443,"profile":"cloudflare","vhttp":"h3","private_key":"k","public_key":"p","ip":"172.16.0.2","tls":{"enabled":true,"server_name":"www.microsoft.com"}}`,
+	}
+	for name, outbound := range cases {
+		input := `{` + tun + `,"outbounds":[` + outbound + `,{"type":"direct","tag":"direct"}]}`
+		if _, err := validateConfig([]byte(input)); err != nil {
+			t.Fatalf("%s outbound must be accepted: %v", name, err)
+		}
+	}
+}
+
 func TestValidateAcceptsWireGuardEndpoint(t *testing.T) {
 	input := `{"inbounds":[{"type":"tun","tag":"t","address":["172.31.250.1/30"],"auto_route":true}],"endpoints":[{"type":"wireguard","tag":"proxy","address":["10.0.0.2/32"],"private_key":"k","peers":[{"address":"example.com","port":51820,"public_key":"p","allowed_ips":["0.0.0.0/0"]}]}],"outbounds":[{"type":"direct","tag":"direct"}]}`
 	if _, err := validateConfig([]byte(input)); err != nil {

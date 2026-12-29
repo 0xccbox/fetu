@@ -276,7 +276,7 @@ class FailoverOrchestrator with ChangeNotifier {
         health: health,
       );
     } else if (health.requiresTcpFallback &&
-        _currentProtocol!.isUdp &&
+        _currentNode!.isUdpOnly &&
         !event.coreWarnOnly) {
       if (_strategy.enableCanaryCheck) {
         final canaryOk = await _healthMonitor.checkCanaryTcp(_currentNode!);

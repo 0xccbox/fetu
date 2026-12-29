@@ -11,6 +11,7 @@ import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'tunnel_config_composer.dart';
+import 'tunnel_module_coordinator.dart';
 
 /// План генерации конфигурации с выбранным выходным узлом и опциональным релеем.
 class RelayConnectionPlan {
@@ -71,28 +72,38 @@ class CascadeRelayResolver {
   /// Есть ли живой резервный релей, отличный от текущего.
   bool get hasBackupRelay => nextBackupRelay() != null;
 
-  /// Подбирает первую валидную конфигурацию из кандидатов протоколов и релеев.
-  ///
-  /// Throws: [ConfigGenerationException] если ни одна пара не валидна.
-  RelayConnectionPlan buildInitialPlan({
+  /// Асинхронно подбирает план, запуская модули для каждой пары кандидатов.
+  Future<RelayConnectionPlan> buildInitialPlanAsync({
     required List<ServerNode> exitCandidates,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
     ServerNode Function(ServerNode node)? decorator,
-  }) {
-    final relaysToTry = _relayCandidates.isEmpty
-        ? const <ServerNode?>[null]
-        : <ServerNode?>[..._relayCandidates];
+    TunnelModuleCoordinator? modules,
+  }) async {
+    final hasRelayCandidates = _relayCandidates.isNotEmpty;
+    final hasModuleExit = exitCandidates.any((node) => node.isModuleTransport);
+    final relaysToTry = <ServerNode?>[
+      if (hasRelayCandidates) ..._relayCandidates else null,
+      if (hasRelayCandidates && hasModuleExit) null,
+    ];
     ConfigGenerationException? lastError;
 
     for (final relay in relaysToTry) {
       for (final exitNode in exitCandidates) {
+        if (relay == null &&
+            hasRelayCandidates &&
+            !exitNode.isModuleTransport) {
+          continue;
+        }
         try {
           final decoratedExit = decorator?.call(exitNode) ?? exitNode;
           final decoratedRelay =
               relay == null ? null : decorator?.call(relay) ?? relay;
+          final preparation = modules == null
+              ? const TunnelModulePreparation()
+              : await modules.preparePair(decoratedExit, decoratedRelay);
           final configJson = TunnelConfigComposer.generateConfig(
             decoratedExit,
             relayNode: decoratedRelay,
@@ -100,6 +111,8 @@ class CascadeRelayResolver {
             ruleSets: ruleSets,
             routing: routing,
             tunMtu: tunMtu,
+            moduleEndpoints: preparation.endpoints,
+            moduleDnsServers: preparation.dnsServersByModule,
           );
           return RelayConnectionPlan(
             exitNode: exitNode,
@@ -129,26 +142,34 @@ class CascadeRelayResolver {
     return null;
   }
 
-  /// Строит конфигурацию для следующего резервного релея (если доступен).
-  RelayConnectionPlan? buildBackupPlan({
+  /// Асинхронно строит конфигурацию для следующего резервного релея.
+  Future<RelayConnectionPlan?> buildBackupPlanAsync({
     required ServerNode exitNode,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
     ServerNode Function(ServerNode node)? decorator,
-  }) {
+    TunnelModuleCoordinator? modules,
+  }) async {
     while (true) {
       final relay = nextBackupRelay();
       if (relay == null) return null;
       try {
+        final decoratedExit = decorator?.call(exitNode) ?? exitNode;
+        final decoratedRelay = decorator?.call(relay) ?? relay;
+        final preparation = modules == null
+            ? const TunnelModulePreparation()
+            : await modules.preparePair(decoratedExit, decoratedRelay);
         final configJson = TunnelConfigComposer.generateConfig(
-          decorator?.call(exitNode) ?? exitNode,
-          relayNode: decorator?.call(relay) ?? relay,
+          decoratedExit,
+          relayNode: decoratedRelay,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
           tunMtu: tunMtu,
+          moduleEndpoints: preparation.endpoints,
+          moduleDnsServers: preparation.dnsServersByModule,
         );
         return RelayConnectionPlan(
           exitNode: exitNode,
@@ -180,19 +201,21 @@ class CascadeRelayResolver {
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
     bool Function()? isAborted,
-  }) {
+    TunnelModuleCoordinator? modules,
+  }) async {
     final candidates = [
       node,
       for (final c in protocolCandidates)
         if (!(c.id == node.id && c.candidateKey == node.candidateKey)) c,
     ];
-    final plan = buildInitialPlan(
+    final plan = await buildInitialPlanAsync(
       exitCandidates: candidates,
       splitRules: splitRules,
       ruleSets: ruleSets,
       routing: routing,
       tunMtu: tunMtu,
       decorator: decorator,
+      modules: modules,
     );
     return connectWithRelayFallback(
       channel: channel,
@@ -204,6 +227,7 @@ class CascadeRelayResolver {
       killSwitchEnabled: killSwitchEnabled,
       decorator: decorator,
       isAborted: isAborted,
+      modules: modules,
     );
   }
 
@@ -218,6 +242,7 @@ class CascadeRelayResolver {
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
     bool Function()? isAborted,
+    TunnelModuleCoordinator? modules,
   }) async {
     bool aborted() => isAborted?.call() == true;
     final snapshotRelays = List<ServerNode>.of(_relayCandidates);
@@ -237,7 +262,7 @@ class CascadeRelayResolver {
       markFailed(failedRelay);
       while (true) {
         if (aborted()) rethrow;
-        final next = _buildBackupFromSnapshot(
+        final next = await _buildBackupFromSnapshotAsync(
           exitNode: plan.exitNode,
           relayCandidates: snapshotRelays,
           failedSignatures: failedSigs,
@@ -247,6 +272,7 @@ class CascadeRelayResolver {
           routing: routing,
           tunMtu: tunMtu,
           decorator: decorator,
+          modules: modules,
         );
         if (next == null) rethrow;
         if (aborted()) rethrow;
@@ -269,7 +295,7 @@ class CascadeRelayResolver {
     }
   }
 
-  RelayConnectionPlan? _buildBackupFromSnapshot({
+  Future<RelayConnectionPlan?> _buildBackupFromSnapshotAsync({
     required ServerNode exitNode,
     required List<ServerNode> relayCandidates,
     required Set<String> failedSignatures,
@@ -279,20 +305,28 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     ServerNode Function(ServerNode node)? decorator,
-  }) {
+    TunnelModuleCoordinator? modules,
+  }) async {
     final currentSig = signature(currentRelay);
     for (final relay in relayCandidates) {
       final sig = signature(relay);
       if (sig == currentSig || failedSignatures.contains(sig)) continue;
       if (!TunnelConfigComposer.canGenerate(relay)) continue;
       try {
+        final decoratedExit = decorator?.call(exitNode) ?? exitNode;
+        final decoratedRelay = decorator?.call(relay) ?? relay;
+        final preparation = modules == null
+            ? const TunnelModulePreparation()
+            : await modules.preparePair(decoratedExit, decoratedRelay);
         final configJson = TunnelConfigComposer.generateConfig(
-          decorator?.call(exitNode) ?? exitNode,
-          relayNode: decorator?.call(relay) ?? relay,
+          decoratedExit,
+          relayNode: decoratedRelay,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
           tunMtu: tunMtu,
+          moduleEndpoints: preparation.endpoints,
+          moduleDnsServers: preparation.dnsServersByModule,
         );
         return RelayConnectionPlan(
           exitNode: exitNode,
@@ -326,6 +360,7 @@ class CascadeRelayResolver {
     int? tunMtu,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    TunnelModuleCoordinator? modules,
   }) async {
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
@@ -340,13 +375,14 @@ class CascadeRelayResolver {
     if (channel == null) return false;
 
     while (true) {
-      final plan = buildBackupPlan(
+      final plan = await buildBackupPlanAsync(
         exitNode: exitNode,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
         decorator: decorator,
+        modules: modules,
       );
       if (plan == null) return false;
       try {

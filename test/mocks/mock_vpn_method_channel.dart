@@ -237,6 +237,9 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   Future<bool> openVpnSettings() async => false;
 
   @override
+  Future<String?> getNativeLibraryDir() async => null;
+
+  @override
   Future<List<String>> getCoreLogs() async => const <String>[];
 
   @override

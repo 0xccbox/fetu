@@ -12,6 +12,7 @@ import 'package:fetu/core/di/modules/servers_module.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/subscription_module.dart';
 import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
+import 'package:fetu/core/di/modules/transports_module.dart';
 import 'package:fetu/core/di/modules/tunnel_module.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
@@ -263,6 +264,7 @@ Future<void> setupDependencies() async {
     DesktopShellChannel.new,
     dispose: (s) => s.dispose(),
   );
+  registerTransportModules();
   registerTunnelServices();
 
   final deviceLocale = PlatformDispatcher.instance.locale;

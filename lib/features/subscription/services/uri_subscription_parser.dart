@@ -14,8 +14,13 @@ import '../models/subscription_node.dart';
 import 'panel_protocol_helpers.dart';
 import 'subscription_parser.dart' show SubscriptionParseException;
 import 'uri_extra_protocol_parsers.dart';
+import 'uri_masque_parser.dart';
 import 'uri_node_merger.dart';
+import 'uri_olcrtc_parser.dart';
 import 'uri_parse_utils.dart';
+import 'uri_stormdns_parser.dart';
+import 'uri_subscription_metadata.dart';
+import 'uri_trusttunnel_parser.dart';
 import 'vpn_subscription_url.dart';
 
 /// Разбирает стандартные URI-подписки (plain text или Base64).
@@ -31,6 +36,11 @@ class UriSubscriptionParser {
     'naive+quic',
     'naive',
     'ss',
+    'tt',
+    'masque',
+    'olcrtc',
+    'stormdns',
+    'masterdns',
     ...UriExtraProtocolParsers.schemes,
   };
 
@@ -50,13 +60,13 @@ class UriSubscriptionParser {
     final lines = decodedText
         .split(RegExp(r'\r?\n'))
         .map(VpnSubscriptionUrl.sanitizeUrl)
-        .where((line) => line.isNotEmpty && !line.startsWith('#'));
-
-    final parsed = <SubscriptionNode>[];
-    for (final line in lines) {
-      final node = _parseLine(line);
-      if (node != null) parsed.add(node);
-    }
+        .where((line) => line.isNotEmpty);
+    final result = UriSubscriptionMetadata.processLines(
+      lines,
+      olcrtcSubscription: decodedText.toLowerCase().contains('olcrtc://'),
+      parseLine: _parseLine,
+    );
+    final parsed = result.nodes;
     if (parsed.isEmpty) return null;
 
     // Слияние одинаковых серверов (id и host+имя) до сборки списка:
@@ -74,7 +84,7 @@ class UriSubscriptionParser {
 
     return Subscription(
       version: 2,
-      name: '',
+      name: result.name,
       nodes: List.unmodifiable(nodes),
     );
   }
@@ -102,6 +112,18 @@ class UriSubscriptionParser {
     }
     if (lower.startsWith('ss://')) {
       return _parseShadowsocks(line);
+    }
+    if (lower.startsWith('tt://')) {
+      return UriTrustTunnelParser.parse(line);
+    }
+    if (lower.startsWith('masque://')) {
+      return UriMasqueParser.parse(line);
+    }
+    if (lower.startsWith('olcrtc://')) {
+      return UriOlcRtcParser.parse(line);
+    }
+    if (lower.startsWith('stormdns://') || lower.startsWith('masterdns://')) {
+      return UriStormDnsParser.parse(line);
     }
     return UriExtraProtocolParsers.parse(line);
   }

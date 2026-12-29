@@ -6,142 +6,9 @@ library;
 
 import 'package:meta/meta.dart';
 
-/// Тип протокола VPN с поддержкой failover.
-///
-/// Порядок приоритета для failover:
-/// 1. Hysteria2 (UDP, приоритет 1)
-/// 2. AmneziaWG (UDP, приоритет 2)
-/// 3. VLESS Reality (TCP, приоритет 3)
-/// 4. AnyTLS (TCP, приоритет 4)
-/// 5. Naive (TCP, приоритет 5)
-/// 6. Mieru (TCP, приоритет 6)
-/// 7. Shadowsocks (TCP, приоритет 7, fallback)
-/// 8. WireGuard / VLESS (общие), затем TUIC (UDP), VMess и ShadowTLS (TCP) —
-/// совместимость с подписками сторонних сервисов.
-enum ProtocolType {
-  hysteria2(priority: 1, isUdp: true),
-  amneziaWg(priority: 2, isUdp: true, isEndpoint: true),
-  vlessReality(priority: 3, isUdp: false),
-  anytls(priority: 4, isUdp: false),
-  naive(priority: 5, isUdp: false),
-  mieru(
-    priority: 6,
-    isUdp: false,
-    coreSupported: false,
-    unsupportedReason: 'Mieru is not supported by the sing-box-lx core',
-  ),
-  shadowsocks(priority: 7, isUdp: false),
-  wireguard(priority: 8, isUdp: true, isEndpoint: true),
-  vless(priority: 9, isUdp: false),
-  tuic(priority: 10, isUdp: true),
-  vmess(priority: 11, isUdp: false),
-  shadowTls(priority: 12, isUdp: false),
-  trojan(priority: 13, isUdp: false);
+import 'protocol_type.dart';
 
-  const ProtocolType({
-    required this.priority,
-    required this.isUdp,
-    this.coreSupported = true,
-    this.isEndpoint = false,
-    this.unsupportedReason,
-  });
-
-  /// Приоритет протокола (меньше = выше приоритет)
-  final int priority;
-
-  /// Является ли протокол UDP-based
-  final bool isUdp;
-
-  /// Умеет ли закреплённое ядро `sing-box-lx` собирать этот outbound/endpoint.
-  ///
-  /// Протокол может оставаться в enum ради обратной совместимости парсинга
-  /// и UI, но не попадать в активную failover-цепочку, если генератор его
-  /// не поддерживает.
-  final bool coreSupported;
-
-  /// Настраивается ли протокол как endpoint (`endpoints[]`), а не outbound.
-  final bool isEndpoint;
-
-  /// Причина, по которой [coreSupported] равен `false` (для диагностики).
-  final String? unsupportedReason;
-
-  /// Является ли протокол TCP-based
-  bool get isTcp => !isUdp;
-
-  /// Следующий протокол в цепочке failover
-  ProtocolType? get nextProtocol {
-    final sorted = ProtocolType.values.toList()
-      ..sort((a, b) => a.priority.compareTo(b.priority));
-    final currentIndex = sorted.indexOf(this);
-    if (currentIndex == -1) return null;
-    for (var i = currentIndex + 1; i < sorted.length; i++) {
-      if (sorted[i].coreSupported) return sorted[i];
-    }
-    return null;
-  }
-
-  /// Получить все TCP fallback протоколы, поддерживаемые ядром
-  static List<ProtocolType> get tcpFallbacks =>
-      ProtocolType.values.where((p) => p.isTcp && p.coreSupported).toList()
-        ..sort((a, b) => a.priority.compareTo(b.priority));
-
-  /// Получить все UDP протоколы
-  static List<ProtocolType> get udpProtocols =>
-      ProtocolType.values.where((p) => p.isUdp).toList()
-        ..sort((a, b) => a.priority.compareTo(b.priority));
-
-  /// Человекочитаемое имя протокола для UI
-  String get displayName {
-    switch (this) {
-      case ProtocolType.hysteria2:
-        return 'Hysteria 2';
-      case ProtocolType.amneziaWg:
-        return 'AmneziaWG';
-      case ProtocolType.vlessReality:
-        return 'VLESS Reality';
-      case ProtocolType.anytls:
-        return 'AnyTLS';
-      case ProtocolType.naive:
-        return 'NaiveProxy';
-      case ProtocolType.mieru:
-        return 'Mieru';
-      case ProtocolType.shadowsocks:
-        return 'Shadowsocks';
-      case ProtocolType.wireguard:
-        return 'WireGuard';
-      case ProtocolType.vless:
-        return 'VLESS';
-      case ProtocolType.tuic:
-        return 'TUIC';
-      case ProtocolType.vmess:
-        return 'VMess';
-      case ProtocolType.shadowTls:
-        return 'ShadowTLS';
-      case ProtocolType.trojan:
-        return 'Trojan';
-    }
-  }
-}
-
-/// Короткие метки протоколов для интерфейса: чипы уведомления,
-/// строка «Протоколы» в «О приложении».
-extension ProtocolShortLabel on ProtocolType {
-  String get shortLabel => switch (this) {
-        ProtocolType.hysteria2 => 'HY2',
-        ProtocolType.amneziaWg => 'AWG',
-        ProtocolType.vlessReality => 'Reality',
-        ProtocolType.anytls => 'AnyTLS',
-        ProtocolType.naive => 'Naive',
-        ProtocolType.mieru => 'Mieru',
-        ProtocolType.shadowsocks => 'SS',
-        ProtocolType.wireguard => 'WG',
-        ProtocolType.vless => 'VLESS',
-        ProtocolType.tuic => 'TUIC',
-        ProtocolType.vmess => 'VMess',
-        ProtocolType.shadowTls => 'STLS',
-        ProtocolType.trojan => 'Trojan',
-      };
-}
+export 'protocol_type.dart';
 
 /// Базовая модель узла сервера.
 @immutable
@@ -178,6 +45,18 @@ class ServerNode {
 
   /// Ослаблена ли проверка TLS-сертификата для этого узла.
   bool get usesInsecureTls => hasInsecureTlsFlag(config, protocol);
+
+  /// Поддерживает ли конкретный профиль TCP-транспорт (для TCP-зонда).
+  bool get supportsTcp => protocol.supportsTcpForConfig(config);
+
+  /// Работает ли конкретный профиль только через UDP.
+  bool get isUdpOnly => protocol.isUdpOnlyForConfig(config);
+
+  /// Запускается ли узел внешним sidecar-модулем (OlcRTC, StormDNS).
+  bool get isModuleTransport => protocol.isModuleTransport;
+
+  /// Идентификатор внешнего модуля узла (если это модульный транспорт).
+  String? get moduleId => protocol.transportDescriptor.moduleId;
 
   /// Проверяет `tls_insecure`/`insecure` в конфиге протокола.
   ///

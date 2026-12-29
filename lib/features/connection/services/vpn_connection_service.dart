@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../../../core/constants/protocol_constants.dart';
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
+import '../../../core/transports/transport_module_controller.dart';
+import '../../../core/transports/transport_module_runtime.dart';
 import '../../subscription/models/subscription_network_hints.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
@@ -16,6 +18,7 @@ import 'tunnel_channel_info.dart';
 import 'tunnel_config_composer.dart';
 import 'tunnel_connectivity_verifier.dart';
 import 'tunnel_live_switcher.dart';
+import 'tunnel_module_coordinator.dart';
 import 'tunnel_notification_bridge.dart';
 import 'tunnel_operation_queue.dart';
 import 'tunnel_platform_bridge.dart';
@@ -60,8 +63,8 @@ class VpnConnectionService {
   late final TunnelPlatformBridge _platformBridge;
   final MockTunnelSession _mock = MockTunnelSession();
   final Future<NetworkHintRule?> Function()? _networkHintResolver;
+  StreamSubscription<TransportModuleStatus>? _moduleStatusSub;
 
-  /// Создаёт сервис.
   VpnConnectionService({
     Future<NetworkHintRule?> Function()? networkHintResolver,
     this.mode = VpnServiceMode.real,
@@ -79,6 +82,7 @@ class VpnConnectionService {
     Duration connectPreflightTimeout =
         ProtocolConstants.connectPreflightTimeout,
     Duration connectWatchdogTimeout = ProtocolConstants.connectWatchdogTimeout,
+    TransportModuleController? moduleController,
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _killSwitchEnabled = killSwitchEnabled ?? (() => false),
@@ -88,6 +92,9 @@ class VpnConnectionService {
           splitRulesProvider: splitRulesProvider,
           ruleSetsProvider: ruleSetsProvider,
           routingSnapshotProvider: routingSnapshotProvider,
+          moduleCoordinator: moduleController == null
+              ? null
+              : TunnelModuleCoordinator(controller: moduleController),
         ) {
     _notification = TunnelNotificationBridge(
       channel: _channel,
@@ -163,6 +170,12 @@ class VpnConnectionService {
       onInitialSync: (run) => _initialSyncFuture = run(),
     );
     _notification.watchTrafficVerification(_status.stateStream);
+    final moduleCoordinator = _config.moduleCoordinator;
+    if (moduleCoordinator != null) {
+      _moduleStatusSub = moduleCoordinator.controller.statuses.listen(
+        _handleModuleStatus,
+      );
+    }
   }
 
   /// Гарантирует завершение первичной синхронизации с нативным/системным ядром.
@@ -192,12 +205,8 @@ class VpnConnectionService {
   KillSwitchAvailability get killSwitchAvailability =>
       _platformBridge.killSwitchAvailability;
 
-  /// Поддерживается ли системный post-crash Kill Switch на платформе/канале.
-
-  /// Получить текущие метрики (длительность всегда синхронизируется с живой сессией).
   ConnectionMetrics get currentMetrics => _status.currentMetrics;
 
-  /// Получить текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
 
   ServerNode? get routingNode => _config.syncTarget ?? _currentNode;
@@ -314,6 +323,15 @@ class VpnConnectionService {
       _currentNode = node;
       _status.setSmartSession(isSmart: isSmart, reason: smartReason);
       _config.sync();
+      final moduleBudget = _config.maxModuleStartupBudget([
+        ..._protocolCandidates,
+        ...relayCandidates,
+      ]);
+      _status.setConnectWatchdogTimeout(
+        moduleBudget == null
+            ? null
+            : ProtocolConstants.connectWatchdogTimeout + moduleBudget,
+      );
       _status.set(ConnectionState.connecting);
       _status.resetMetrics();
       unawaited(_notification.push(node));
@@ -341,19 +359,24 @@ class VpnConnectionService {
         if (mode == VpnServiceMode.mock) {
           await _mock.disconnect();
           _completeDisconnect();
+          await _config.stopAllModules();
         } else {
           try {
             await _channel!.disconnect();
             _completeDisconnect();
+            await _config.stopAllModules();
           } on VpnChannelException catch (e) {
             if (e.code == 'NOT_CONNECTED') {
               _completeDisconnect();
+              await _config.stopAllModules();
               return;
             }
             _status.set(ConnectionState.error);
+            await _config.stopAllModules();
             rethrow;
           } catch (e) {
             _status.set(ConnectionState.error);
+            await _config.stopAllModules();
             rethrow;
           }
         }
@@ -462,6 +485,9 @@ class VpnConnectionService {
     _disposed = true;
     _connectGeneration++;
     _abortActiveConnect();
+    unawaited(_moduleStatusSub?.cancel());
+    _moduleStatusSub = null;
+    unawaited(_config.stopAllModules());
     _notification.dispose();
     _status.dispose();
     _nativeEvents?.dispose();

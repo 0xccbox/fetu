@@ -450,19 +450,16 @@ class FetuVpnService : VpnService() {
             return
         }
         if (result !is VaultLoad.Ready) {
-            val code = FetuVpnSupport.vaultBootFailureCode(result)
-            updateStatus("error")
-            recordDiagnosticCode(code)
-            onError?.invoke(code)
-            // System lockdown remains enforced by Android even when no tunnel can start.
-            if (killSwitchHolding && isKillSwitchEnabled(applicationContext)) {
-                notifications.refresh(force = true)
-            } else {
-                stopForegroundSafely(startId)
-            }
+            handleVaultRestoreFailureLocked(FetuVpnSupport.vaultBootFailureCode(result), startId)
             return
         }
         val record = result.record
+        if (TunnelConfigVault.requiresExternalModuleRuntime(record.configJson)) {
+            // Sidecar-процессы OlcRTC/StormDNS запускает только Flutter-супервизор.
+            // Честно сообщаем об ошибке, а не поднимаем TUN с мёртвым loopback SOCKS5.
+            handleVaultRestoreFailureLocked(FetuVpnSupport.RESTORE_MODULE_REQUIRED, startId)
+            return
+        }
         if (notifications.applySession(record.sessionJson)) publishNodeName()
         updateStatus("connecting")
         startTunnelLocked(
@@ -470,6 +467,18 @@ class FetuVpnService : VpnService() {
             seq = seq,
             persist = false,
         )
+    }
+
+    private fun handleVaultRestoreFailureLocked(code: String, startId: Int) {
+        updateStatus("error")
+        recordDiagnosticCode(code)
+        onError?.invoke(code)
+        // System lockdown remains enforced by Android even when no tunnel can start.
+        if (killSwitchHolding && isKillSwitchEnabled(applicationContext)) {
+            notifications.refresh(force = true)
+        } else {
+            stopForegroundSafely(startId)
+        }
     }
 
     /** Создаёт ядро sing-box с мостом платформы и подпиской на метрики (однократно). */

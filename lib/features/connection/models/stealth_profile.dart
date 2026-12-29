@@ -19,7 +19,9 @@ abstract final class StealthProfile {
         ProtocolType.vmess ||
         ProtocolType.anytls ||
         ProtocolType.shadowTls ||
-        ProtocolType.trojan =>
+        ProtocolType.trojan ||
+        ProtocolType.trusttunnel ||
+        ProtocolType.masque =>
           true,
         _ => false,
       };
