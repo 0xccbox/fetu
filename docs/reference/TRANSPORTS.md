@@ -50,13 +50,18 @@
 
 ## Внешние модули
 
-Каркас рантайма реализован в `lib/core/transports/` и
-`lib/features/transports/services/`:
+Подключены два внешних sidecar-транспорта: **OlcRTC** (Ghostlane fork,
+Apache-2.0) и **StormDNS** (MIT). Ядро `sing-box-lx` не знает о них: каждый
+модуль поднимает локальный SOCKS5 на `127.0.0.1`, а генератор добавляет
+обычный `socks`-outbound и bypass-правила для исходящего трафика модуля
+(DNS, домены провайдера, WebRTC/STUN, процесс на desktop / UDP-пакет
+приложения на Android).
 
 - `TransportDescriptor.backend == TransportBackend.module` + `moduleId`,
-  платформы, Android ABI, `TransportSafetyPolicy` (allowlist полей, запрет
-  listen-полей, ключи для редактирования) и `TransportLifecycleProfile`
-  (`startupBudget`, `readyProbeTimeout`, `healthInterval`, `deadEndWindow`).
+  платформы, Android ABI (`arm64-v8a`, `x86_64`), `TransportSafetyPolicy`
+  (allowlist полей, запрет listen-полей, ключи для редактирования) и
+  `TransportLifecycleProfile` (`startupBudget`: 45 с у OlcRTC и 120 с у
+  StormDNS, `readyProbeTimeout`, `healthInterval`, `deadEndWindow`).
 - `TransportModuleRuntime` — платформенный контракт: `start` поднимает sidecar
   на loopback-порту и возвращает `TransportModuleEndpoint`, `stop`/`dispose`
   освобождают ресурсы, `watch`/`statusOf` отдают состояние.
@@ -65,12 +70,49 @@
   `0600` в приватную директорию, проверяет процесс, порт и SOCKS5-handshake,
   соблюдает `startupBudget`, при падении процесса переводит статус в `failed`
   с редактированным хвостом логов и удаляет временные файлы.
+- `OlcRtcModuleAdapter` и `StormDnsModuleAdapter` — генерация YAML/TOML и
+  resolver-файла, allowlist, проверка параметров (`OlcRtcConfig`,
+  `StormDnsConfig`).
+- `ModuleTransportController` (`lib/core/transports/transport_module_controller.dart`)
+  — дедупликация запусков по канонической подписи конфига, перезапуск при
+  смене конфига/DNS, остановка неиспользуемых модулей, ошибки и статусы.
 - `ModuleConfigGuard` — проверка allowlist, запрет `listen`/`bind`-полей из
   профиля и редактирование секретов в ошибках; `ModuleLogRedactor` потоково
   удерживает возможные префиксы секретов между чанками stdout/stderr, чтобы
   секрет не попал в `logTail` при разделении TCP/pipe-потока.
+- `TunnelModuleCoordinator` / `TunnelConfigComposer` — подготовка модулей до
+  генерации конфига, DNS физической сети, бюджеты старта и остановка при
+  переключении/отключении/ошибке.
 
-Что ещё не подключено: конкретные адаптеры OlcRTC/StormDNS, упаковка их
-бинарников в Android/desktop-сборки и платформенный супервизор в
-`FetuVpnService`/Go-службе. XDRIVE/S3 не реализуется в рамках одного ядра
-`sing-box-lx`.
+### Сборка и упаковка
+
+- `tools/build_transport_modules.sh` (Linux/macOS/CI) и
+  `tools/build_transport_modules.ps1` (Windows/CI) собирают оба модуля из
+  закреплённых коммитов upstream (`CGO_ENABLED=0`, `-trimpath`, `-s -w`):
+  - desktop: `olcrtc` / `stormdns` (`.exe` на Windows) в `modules/` рядом с
+    приложением;
+  - Android arm64: `libolcrtc.so` / `libstormdns.so` в `jniLibs/arm64-v8a`;
+    для Android `x86_64`/`armeabi-v7a` нужен NDK (CGO), скрипт находит его
+    через `ANDROID_NDK_ROOT`/`ANDROID_NDK_HOME` или `--android-ndk`.
+- Linux `.deb`/`.rpm`/Arch/`.run`/tar.gz и портативный комплект кладут модули
+  в `/opt/fetu/app/modules` (или `app/modules`), Windows — в `modules/`
+  рядом с `fetu.exe`, macOS — в `Fetu.app/Contents/Resources/modules`.
+  `ModuleExecutableResolver` также ищет `FETU_MODULES_DIR`,
+  `FETU_<MODULE>_BIN` и `nativeLibraryDir/lib<module>.so` на Android.
+- В пакеты и приложение включены `NOTICE` и тексты лицензий
+  (`assets/licenses/`), они же зарегистрированы на странице открытых
+  лицензий Flutter.
+
+### Ограничения
+
+- Android `armeabi-v7a` (32-битные TV): бинарники модулей не собираются,
+  модульные протоколы недоступны; встроенные протоколы работают.
+- Android cold restore: если в vault сохранён конфиг с loopback `socks`
+  outbound модуля, `FetuVpnService.restartFromVaultLocked` не поднимает TUN
+  вслепую (sidecar-процесс мог умереть после перезагрузки) и возвращает
+  `VPN_RESTORE_MODULE_REQUIRED`; пользователь открывает Fetu и подключается
+  заново.
+- macOS-приложение в релизе не подписано; при переходе на подпись/нотаризацию
+  вложенные бинарники модулей в `Contents/Resources/modules` нужно подписывать
+  вместе с приложением.
+- XDRIVE/S3 не реализуется в рамках одного ядра `sing-box-lx`.
