@@ -176,7 +176,7 @@ begin
   Script :=
     '$r = ''' + AppDir + '\''; ' +
     'Get-CimInstance Win32_Process | Where-Object { ' +
-    '($_.Name -eq ''fetu.exe'' -or $_.Name -eq ''sing-box.exe'') -and ' +
+    '($_.Name -eq ''fetu.exe'' -or $_.Name -eq ''sing-box.exe'' -or $_.Name -eq ''olcrtc.exe'' -or $_.Name -eq ''stormdns.exe'') -and ' +
     '$_.ExecutablePath -and $_.ExecutablePath.StartsWith($r, ''OrdinalIgnoreCase'') ' +
     '} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }';
   Options := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Script + '"';

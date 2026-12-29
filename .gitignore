@@ -68,8 +68,9 @@ macos/Flutter/GeneratedPluginRegistrant.swift
 *.ipr
 *.iws
 
-# sing-box бинарники
+# Нативные бинарники и внешние модули (собираются из закреплённых исходников)
 android/app/libs/libbox.aar
+android/app/src/main/jniLibs/
 ios/Frameworks/Libbox.xcframework/
 
 # Логи

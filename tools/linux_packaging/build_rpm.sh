@@ -5,12 +5,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-APP_DIR="" SERVICE="" CORE="" VERSION="" TAG="" OUT="" ICON=""
+APP_DIR="" SERVICE="" CORE="" MODULES="" VERSION="" TAG="" OUT="" ICON=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --app) APP_DIR="$2"; shift 2 ;;
     --service) SERVICE="$2"; shift 2 ;;
     --core) CORE="$2"; shift 2 ;;
+    --modules) MODULES="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --tag) TAG="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
@@ -19,7 +20,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$APP_DIR" ] && [ -n "$SERVICE" ] && [ -n "$CORE" ] && [ -n "$VERSION" ] && [ -n "$TAG" ] && [ -n "$OUT" ] || {
-  echo "usage: $0 --app DIR --service BIN --core BIN --version X --tag vY --out DIR [--icon PNG]" >&2
+  echo "usage: $0 --app DIR --service BIN --core BIN --version X --tag vY --out DIR [--icon PNG] [--modules DIR]" >&2
   exit 2
 }
 command -v rpmbuild >/dev/null 2>&1 || { echo "rpmbuild not found" >&2; exit 1; }
@@ -35,6 +36,14 @@ STAGE="$WORK/stage"
 mkdir -p "$STAGE/opt/fetu/app" "$STAGE/opt/fetu/core" \
   "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/128x128/apps"
 cp -a "$APP_DIR/." "$STAGE/opt/fetu/app/"
+if [ -n "$MODULES" ]; then
+  [ -x "$MODULES/olcrtc" ] && [ -x "$MODULES/stormdns" ] || { echo "no modules binaries in $MODULES" >&2; exit 1; }
+  install -d -m 755 "$STAGE/opt/fetu/app/modules"
+  install -m 755 "$MODULES/olcrtc" "$MODULES/stormdns" "$STAGE/opt/fetu/app/modules/"
+fi
+install -m 644 "$REPO_ROOT/NOTICE" "$STAGE/opt/fetu/app/NOTICE"
+install -d -m 755 "$STAGE/opt/fetu/app/licenses"
+install -m 644 "$REPO_ROOT/assets/licenses/"*.txt "$STAGE/opt/fetu/app/licenses/"
 chmod 755 "$STAGE/opt/fetu/app/fetu"
 find "$STAGE/opt/fetu/app" -type d -exec chmod 755 {} +
 find "$STAGE/opt/fetu/app" -type f -exec chmod go-w {} +

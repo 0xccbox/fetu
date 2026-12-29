@@ -28,8 +28,10 @@ if ($entries.Count -ne @($entries | Sort-Object -CaseSensitive -Unique).Count) {
 $allowedApkAbis = @('arm64-v8a', 'armeabi-v7a')
 $actualAbis = @('arm64-v8a')
 if ($isBundle) {
-    if ($entries -cnotcontains 'base/lib/arm64-v8a/libbox.so') {
-        throw 'В AAB нет base/lib/arm64-v8a/libbox.so.'
+    foreach ($required in @('libbox.so', 'libolcrtc.so', 'libstormdns.so')) {
+        if ($entries -cnotcontains "base/lib/arm64-v8a/$required") {
+            throw "В AAB нет base/lib/arm64-v8a/$required."
+        }
     }
     if ($entries -cmatch '^(?:[^/]+/)?lib/(?!arm64-v8a/)[^/]+/.+\.so$') {
         throw 'AAB для Google Play должен содержать нативные библиотеки только для arm64-v8a.'
@@ -53,7 +55,11 @@ if ($isBundle) {
         throw 'APK содержит .so вне каталогов lib/<abi>/.'
     }
     foreach ($abi in $apkAbis) {
-        foreach ($required in @('libbox.so', 'libflutter.so', 'libapp.so')) {
+        $requiredLibs = @('libbox.so', 'libflutter.so', 'libapp.so')
+        if ($abi -ceq 'arm64-v8a') {
+            $requiredLibs += @('libolcrtc.so', 'libstormdns.so')
+        }
+        foreach ($required in $requiredLibs) {
             if ($entries -cnotcontains "lib/$abi/$required") {
                 throw "В APK для $abi нет lib/$abi/$required."
             }

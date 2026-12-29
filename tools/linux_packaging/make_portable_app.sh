@@ -4,11 +4,12 @@
 # ручной установки библиотек. Запускать в Ubuntu 22.04 (или новее).
 set -euo pipefail
 
-BUNDLE="" OUT=""
+BUNDLE="" OUT="" MODULES=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --bundle) BUNDLE="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
+    --modules) MODULES="$2"; shift 2 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -19,6 +20,14 @@ APP="$OUT/app"
 rm -rf "$APP"
 mkdir -p "$APP"
 cp -a "$BUNDLE/fetu" "$BUNDLE/lib" "$BUNDLE/data" "$APP/"
+for extra in modules NOTICE licenses; do
+  if [ -e "$BUNDLE/$extra" ]; then cp -a "$BUNDLE/$extra" "$APP/"; fi
+done
+if [ -n "$MODULES" ]; then
+  [ -x "$MODULES/olcrtc" ] && [ -x "$MODULES/stormdns" ] || { echo "no modules binaries in $MODULES" >&2; exit 1; }
+  install -d -m 755 "$APP/modules"
+  install -m 755 "$MODULES/olcrtc" "$MODULES/stormdns" "$APP/modules/"
+fi
 mv "$APP/fetu" "$APP/fetu.bin"
 
 # Собираем системные библиотеки, которые нужны приложению и плагинам.

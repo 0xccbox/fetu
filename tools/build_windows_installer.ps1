@@ -80,7 +80,7 @@ function Find-InstalledFetu {
 function Stop-RunningInstalledFetu([string]$InstallDir) {
     if (-not $InstallDir) { return }
     $normalized = $InstallDir.TrimEnd('\').ToLowerInvariant()
-    $procs = Get-Process -Name 'fetu', 'sing-box' -ErrorAction SilentlyContinue
+    $procs = Get-Process -Name 'fetu', 'sing-box', 'olcrtc', 'stormdns' -ErrorAction SilentlyContinue
     foreach ($proc in $procs) {
         try {
             $exePath = $proc.MainModule.FileName
@@ -174,6 +174,20 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать Windows Release.' }
 
     $bundleDir = 'build\windows\x64\runner\Release'
+    if ($null -ne $go) {
+        $modulesDir = 'build\transport-modules\windows-amd64'
+        & (Join-Path $PSScriptRoot 'build_transport_modules.ps1') -Os windows -Arch amd64 -OutDir $modulesDir
+        if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать модули OlcRTC/StormDNS.' }
+        $bundleModules = Join-Path $bundleDir 'modules'
+        New-Item -ItemType Directory -Force -Path $bundleModules | Out-Null
+        Copy-Item -LiteralPath (Join-Path $modulesDir 'olcrtc.exe'), (Join-Path $modulesDir 'stormdns.exe') -Destination $bundleModules -Force
+        Copy-Item -LiteralPath 'NOTICE' -Destination $bundleDir -Force
+        $licensesDir = Join-Path $bundleDir 'licenses'
+        New-Item -ItemType Directory -Force -Path $licensesDir | Out-Null
+        Copy-Item -Path 'assets\licenses\*' -Destination $licensesDir -Force
+    } else {
+        Write-Host '  ⚠️  Go не найден — модули OlcRTC/StormDNS не будут включены в установщик.' -ForegroundColor Yellow
+    }
     if ($withService) {
         $svcOut = Join-Path $bundleDir 'service'
         $serviceCore = Join-Path $svcOut 'core'

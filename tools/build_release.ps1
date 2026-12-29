@@ -15,6 +15,15 @@ try {
         throw 'Не хватает нативных ядер Android (см. список выше).'
     }
 
+    $go = Get-Command go -ErrorAction SilentlyContinue
+    if (-not $go) { throw 'Для сборки модулей OlcRTC/StormDNS нужен Go.' }
+    $modulesOut = 'build/transport-modules/android-arm64'
+    & (Join-Path $PSScriptRoot 'build_transport_modules.ps1') -Os android -Arch arm64 -OutDir $modulesOut
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать модули OlcRTC/StormDNS для Android.' }
+    $jniDir = 'android/app/src/main/jniLibs/arm64-v8a'
+    New-Item -ItemType Directory -Force -Path $jniDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $modulesOut 'libolcrtc.so'), (Join-Path $modulesOut 'libstormdns.so') -Destination $jniDir -Force
+
     & flutter pub get --enforce-lockfile
     if ($LASTEXITCODE -ne 0) { throw 'Зависимости не совпали с pubspec.lock. Сборка отменена.' }
 

@@ -69,6 +69,10 @@ flutter:
     # Лицензии OFL распространяются вместе со шрифтами внутри APK.
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
+    # Лицензии внешних модулей OlcRTC/StormDNS и их NOTICE.
+    - assets/licenses/OlcRTC-LICENSE.txt
+    - assets/licenses/OlcRTC-NOTICE.txt
+    - assets/licenses/StormDNS-LICENSE.txt
 
   # Шрифты встроены в APK (subset Latin+Cyrillic, см. tools/fetch_fonts.ps1),
   # чтобы первый запуск не зависел от скачивания fonts.gstatic.com.

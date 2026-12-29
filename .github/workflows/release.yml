@@ -67,6 +67,13 @@ jobs:
           go-version-file: 'service/go.mod'
           cache: false
 
+      - name: Build external transport modules (OlcRTC, StormDNS) for Android arm64
+        shell: bash
+        run: |
+          bash tools/build_transport_modules.sh --os android --arch arm64 --out build/android-modules/arm64-v8a
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          install -m 0755 build/android-modules/arm64-v8a/libolcrtc.so build/android-modules/arm64-v8a/libstormdns.so android/app/src/main/jniLibs/arm64-v8a/
+
       # Fetch the pinned official Leadaxe/sing-box-lx release AAR and verify SHA-256.
       - name: Fetch verified libbox.aar (sing-box-lx v1.14.10-lx.60, 16 KB aligned)
         shell: pwsh
@@ -225,6 +232,10 @@ jobs:
           go-version-file: 'service/go.mod'
           cache: false
 
+      - name: Build external transport modules (OlcRTC, StormDNS)
+        shell: pwsh
+        run: .\tools\build_transport_modules.ps1 -Os windows -Arch amd64 -OutDir build\transport-modules\windows-amd64
+
       - name: Ensure unzip is available to Flutter setup
         shell: bash
         run: |
@@ -289,6 +300,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Flutter Windows build failed.' }
 
           $bundleDir = 'build\windows\x64\runner\Release'
+          $bundleModules = Join-Path $bundleDir 'modules'
+          New-Item -ItemType Directory -Force -Path $bundleModules | Out-Null
+          Copy-Item -LiteralPath 'build\transport-modules\windows-amd64\olcrtc.exe', 'build\transport-modules\windows-amd64\stormdns.exe' -Destination $bundleModules -Force
+          Copy-Item -LiteralPath 'NOTICE' -Destination $bundleDir -Force
+          $bundleLicenses = Join-Path $bundleDir 'licenses'
+          New-Item -ItemType Directory -Force -Path $bundleLicenses | Out-Null
+          Copy-Item -Path 'assets\licenses\*' -Destination $bundleLicenses -Force
           $bundleCore = Join-Path $bundleDir 'core'
           .\tools\fetch_singbox_windows.ps1 -VerifyOnly -OutDir $bundleCore
           $svcOut = Join-Path $bundleDir 'service'
@@ -398,6 +416,9 @@ jobs:
           go-version-file: 'service/go.mod'
           cache: false
 
+      - name: Build external transport modules (OlcRTC, StormDNS)
+        run: bash tools/build_transport_modules.sh --os linux --arch amd64 --out build/linux-modules
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -432,6 +453,11 @@ jobs:
           chmod +x tools/install_fetu_linux.sh tools/uninstall_fetu_linux.sh tools/linux_packaging/*.sh packaging/linux/common/register-user.sh packaging/linux/deb/* packaging/linux/arch/setup_fetu_repo.sh
           rm -rf release-assets
           mkdir -p release-assets
+
+          mkdir -p build/linux/x64/release/bundle/modules build/linux/x64/release/bundle/licenses
+          install -m 0755 build/linux-modules/olcrtc build/linux-modules/stormdns build/linux/x64/release/bundle/modules/
+          install -m 0644 NOTICE build/linux/x64/release/bundle/NOTICE
+          install -m 0644 assets/licenses/*.txt build/linux/x64/release/bundle/licenses/
 
           # 1. Legacy tar.gz (advanced users and manual installs)
           staging="Fetu-${TAG}-linux-x64"
@@ -547,6 +573,9 @@ jobs:
           go-version-file: 'service/go.mod'
           cache: false
 
+      - name: Build external transport modules (OlcRTC, StormDNS)
+        run: bash tools/build_transport_modules.sh --os darwin --arch arm64 --out build/macos-modules
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -578,6 +607,12 @@ jobs:
           rm -rf "$staging" release-assets
           mkdir -p "$staging/service/core" release-assets
           cp -R build/macos/Build/Products/Release/fetu.app "$staging/Fetu.app"
+          mkdir -p "$staging/Fetu.app/Contents/Resources/modules" "$staging/Fetu.app/Contents/Resources/licenses" "$staging/licenses"
+          install -m 0755 build/macos-modules/olcrtc build/macos-modules/stormdns "$staging/Fetu.app/Contents/Resources/modules/"
+          install -m 0644 NOTICE "$staging/NOTICE"
+          install -m 0644 NOTICE "$staging/Fetu.app/Contents/Resources/NOTICE"
+          install -m 0644 assets/licenses/*.txt "$staging/licenses/"
+          install -m 0644 assets/licenses/*.txt "$staging/Fetu.app/Contents/Resources/licenses/"
           install -m 0755 build/macos-service/fetu-service "$staging/service/fetu-service"
           install -m 0755 build/macos-core/sing-box "$staging/service/core/sing-box"
           install -m 0755 tools/install_service_macos.sh tools/uninstall_service_macos.sh "$staging/"
