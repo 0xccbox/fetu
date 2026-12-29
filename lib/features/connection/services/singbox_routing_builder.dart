@@ -392,7 +392,8 @@ class SingBoxRoutingBuilder {
       }
     }
     final rules = <Map<String, dynamic>>[
-      // Sniff → bypass модулей → hijack-dns/multicast: DNS StormDNS идёт напрямую.
+      // Sniff → bypass только процессов модулей → hijack-dns/multicast:
+      // DNS sidecar идёт напрямую, но DNS и запросы самого Fetu перехватывает VPN.
       _baseRouteRules.first,
       ...moduleBypassRules,
       ..._baseRouteRules.skip(1),

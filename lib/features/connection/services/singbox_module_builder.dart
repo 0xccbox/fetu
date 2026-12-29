@@ -20,6 +20,7 @@ abstract final class SingBoxModuleBuilder {
   const SingBoxModuleBuilder._();
 
   static const List<String> _defaultDns = ['1.1.1.1', '8.8.8.8', '9.9.9.9'];
+  static const List<String> _androidPackageNames = ['com.fetu.app'];
 
   /// Подмена платформы в тестах правил обхода TUN.
   @visibleForTesting
@@ -97,49 +98,69 @@ abstract final class SingBoxModuleBuilder {
   }
 
   /// Правила `route.rules`, пускающие upstream модулей мимо TUN.
+  ///
+  /// Обход получает только процесс запущенного sidecar: на desktop это
+  /// `process_name`, на Android — одновременно `package_name` приложения и
+  /// `process_name` извлечённого `lib<module>.so`. Без второго условия правило
+  /// открывало бы прямую дорогу собственным запросам Fetu с тем же пакетом.
   static List<Map<String, dynamic>> buildRouteBypassRules({
     ServerNode? exitNode,
     ServerNode? relayNode,
     Map<String, List<String>> dnsServersByModule = const {},
   }) {
-    final rules = <Map<String, dynamic>>[];
-    final seen = <String>{};
+    final isAndroid = isAndroidOverrideForTesting ?? Platform.isAndroid;
+    final dnsByModule = <String, List<String>>{};
+    final domainsByModule = <String, Set<String>>{};
     for (final node in [exitNode, relayNode]) {
       if (node == null || !node.isModuleTransport) continue;
       final descriptor = node.protocol.transportDescriptor;
       final moduleId = descriptor.moduleId ?? descriptor.id;
       final dns = dnsServersByModule[moduleId] ?? _dnsFor(node);
-      final cidrs = _cidrs(dns);
-      if (cidrs.isNotEmpty && seen.add('dns:$moduleId')) {
-        rules.add({'ip_cidr': cidrs, 'outbound': 'direct'});
-      }
+      dnsByModule.putIfAbsent(moduleId, () => <String>[]).addAll(dns);
       if (node.protocol == ProtocolType.stormdns) continue;
-      final domains = _providerDomains(node);
-      if (domains.isNotEmpty && seen.add('domains:$moduleId')) {
-        rules.add({'domain_suffix': domains, 'outbound': 'direct'});
+      domainsByModule.putIfAbsent(moduleId, () => <String>{}).addAll(
+            _providerDomains(node),
+          );
+    }
+
+    final rules = <Map<String, dynamic>>[];
+    for (final entry in dnsByModule.entries) {
+      final moduleId = entry.key;
+      final cidrs = _cidrs(entry.value);
+      if (cidrs.isNotEmpty) {
+        rules.add(_bypassRule(moduleId, isAndroid, 'ip_cidr', cidrs));
       }
-      final isAndroid = isAndroidOverrideForTesting ?? Platform.isAndroid;
-      if (!isAndroid && seen.add('process:$moduleId')) {
-        rules.add({
-          'process_name': const [
-            'olcrtc',
-            'olcrtc.exe',
-            'stormdns',
-            'stormdns.exe',
-            'StormDNS',
-          ],
-          'outbound': 'direct',
-        });
-      }
-      if (isAndroid && seen.add('android-udp:$moduleId')) {
-        rules.add({
-          'package_name': const ['com.fetu.app'],
-          'network': 'udp',
-          'outbound': 'direct',
-        });
+      final domains = domainsByModule[moduleId]?.toList()?..sort();
+      if (domains != null && domains.isNotEmpty) {
+        rules.add(_bypassRule(moduleId, isAndroid, 'domain_suffix', domains));
       }
     }
     return rules;
+  }
+
+  static Map<String, dynamic> _bypassRule(
+    String moduleId,
+    bool isAndroid,
+    String destinationField,
+    List<String> destinations,
+  ) =>
+      {
+        if (isAndroid) 'package_name': _androidPackageNames,
+        'process_name': _processNames(moduleId, isAndroid: isAndroid),
+        destinationField: destinations,
+        'outbound': 'direct',
+      };
+
+  static List<String> _processNames(
+    String moduleId, {
+    required bool isAndroid,
+  }) {
+    if (isAndroid) return ['lib$moduleId.so'];
+    if (moduleId == 'stormdns') {
+      return const ['stormdns', 'stormdns.exe', 'StormDNS'];
+    }
+    if (moduleId == 'olcrtc') return const ['olcrtc', 'olcrtc.exe'];
+    return [moduleId, '$moduleId.exe'];
   }
 
   static List<String> _dnsFor(ServerNode node) {

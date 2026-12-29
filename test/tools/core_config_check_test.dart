@@ -5,6 +5,7 @@ import 'package:fetu/core/constants/protocol_constants.dart';
 import 'package:fetu/core/transports/transport_module_runtime.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
+import 'package:fetu/features/connection/services/singbox_module_builder.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/models/split_rule.dart';
@@ -111,6 +112,43 @@ void main() {
           address: 'cdn.example.com',
         );
         await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
+
+    test(
+      'Android bypass: package_name + process_name проходят sing-box check',
+      () async {
+        final previous = SingBoxModuleBuilder.isAndroidOverrideForTesting;
+        SingBoxModuleBuilder.isAndroidOverrideForTesting = true;
+        try {
+          for (final protocol in [
+            ProtocolType.olcrtc,
+            ProtocolType.stormdns,
+          ]) {
+            final node = _nodeFor(protocol);
+            final config = SingBoxConfigGenerator.generate(
+              node,
+              moduleEndpoints: const {
+                'olcrtc': TransportModuleEndpoint(
+                  host: '127.0.0.1',
+                  port: 1081,
+                ),
+                'stormdns': TransportModuleEndpoint(
+                  host: '127.0.0.1',
+                  port: 1082,
+                ),
+              },
+            );
+            await _checkRawConfig(
+              corePath!,
+              '${protocol.name}-android-bypass',
+              config,
+            );
+          }
+        } finally {
+          SingBoxModuleBuilder.isAndroidOverrideForTesting = previous;
+        }
       },
       skip: skipReason,
     );

@@ -214,7 +214,8 @@ void main() {
   });
 
   group('SingBoxModuleBuilder.buildRouteBypassRules', () {
-    test('StormDNS пускает DNS-резолверы напрямую', () {
+    test('StormDNS на desktop пускает резолверы только своему процессу', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = false;
       final rules = SingBoxModuleBuilder.buildRouteBypassRules(
         exitNode: _stormNode({
           'resolvers': [
@@ -228,6 +229,7 @@ void main() {
       );
       expect(rules, [
         {
+          'process_name': ['stormdns', 'stormdns.exe', 'StormDNS'],
           'ip_cidr': [
             '1.1.1.1/32',
             '8.8.8.8/32',
@@ -240,7 +242,7 @@ void main() {
       ]);
     });
 
-    test('OlcRTC пускает провайдера, комнату, engine и процесс', () {
+    test('OlcRTC на desktop привязывает IP и домены к своему процессу', () {
       SingBoxModuleBuilder.isAndroidOverrideForTesting = false;
       final rules = SingBoxModuleBuilder.buildRouteBypassRules(
         exitNode: _olcrtcNode({
@@ -249,31 +251,99 @@ void main() {
           'room_id': 'https://meet.jitsi.org/room',
         }),
       );
-      expect(rules, hasLength(3));
-      expect(rules[0]['ip_cidr'], ['1.1.1.1/32', '8.8.8.8/32', '9.9.9.9/32']);
-      expect(
-        rules[1]['domain_suffix'],
-        ['engine.example.com', 'meet.jitsi.org'],
-      );
-      expect(rules[1]['outbound'], 'direct');
-      expect(rules[2]['process_name'], containsAll(['olcrtc', 'stormdns']));
-      expect(rules[2]['outbound'], 'direct');
+      expect(rules, [
+        {
+          'process_name': ['olcrtc', 'olcrtc.exe'],
+          'ip_cidr': ['1.1.1.1/32', '8.8.8.8/32', '9.9.9.9/32'],
+          'outbound': 'direct',
+        },
+        {
+          'process_name': ['olcrtc', 'olcrtc.exe'],
+          'domain_suffix': ['engine.example.com', 'meet.jitsi.org'],
+          'outbound': 'direct',
+        },
+      ]);
+      for (final rule in rules) {
+        expect(rule.containsKey('package_name'), isFalse);
+        expect(rule['process_name'], isNot(contains('stormdns')));
+      }
     });
 
-    test('OlcRTC на Android использует package_name вместо process_name', () {
+    test('OlcRTC на Android привязан к пакету и процессу sidecar', () {
       SingBoxModuleBuilder.isAndroidOverrideForTesting = true;
       final rules = SingBoxModuleBuilder.buildRouteBypassRules(
         exitNode: _olcrtcNode(),
       );
-      expect(rules.any((rule) => rule.containsKey('process_name')), isFalse);
-      expect(
-        rules.any(
-          (rule) =>
-              rule['network'] == 'udp' &&
-              (rule['package_name'] as List).contains('com.fetu.app'),
-        ),
-        isTrue,
+      expect(rules, [
+        {
+          'package_name': ['com.fetu.app'],
+          'process_name': ['libolcrtc.so'],
+          'ip_cidr': ['1.1.1.1/32', '8.8.8.8/32', '9.9.9.9/32'],
+          'outbound': 'direct',
+        },
+        {
+          'package_name': ['com.fetu.app'],
+          'process_name': ['libolcrtc.so'],
+          'domain_suffix': ['jitsi.org', 'meet.jit.si'],
+          'outbound': 'direct',
+        },
+      ]);
+    });
+
+    test('StormDNS на Android закрывает TCP и UDP только процессу модуля', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = true;
+      final rules = SingBoxModuleBuilder.buildRouteBypassRules(
+        exitNode: _stormNode(),
       );
+      expect(rules, [
+        {
+          'package_name': ['com.fetu.app'],
+          'process_name': ['libstormdns.so'],
+          'ip_cidr': ['1.1.1.1/32'],
+          'outbound': 'direct',
+        },
+      ]);
+      for (final rule in rules) {
+        expect(rule['network'], isNull);
+        expect(rule['process_name'], isNot(contains('libolcrtc.so')));
+      }
+    });
+
+    test('ни одно правило не открывает обход всему пакету или системе', () {
+      for (final android in [false, true]) {
+        SingBoxModuleBuilder.isAndroidOverrideForTesting = android;
+        final rules = SingBoxModuleBuilder.buildRouteBypassRules(
+          exitNode: _olcrtcNode(),
+          relayNode: _stormNode(),
+        );
+        expect(rules, isNotEmpty);
+        for (final rule in rules) {
+          final processNames = (rule['process_name'] as List).cast<String>();
+          expect(processNames, isNotEmpty);
+          expect(
+            processNames.every(
+              (name) =>
+                  name.startsWith('lib') && name.endsWith('.so') ||
+                  name == 'olcrtc' ||
+                  name == 'olcrtc.exe' ||
+                  name == 'stormdns' ||
+                  name == 'stormdns.exe' ||
+                  name == 'StormDNS',
+            ),
+            isTrue,
+          );
+          expect(rule.containsKey('network'), isFalse);
+          expect(
+            rule.containsKey('ip_cidr') || rule.containsKey('domain_suffix'),
+            isTrue,
+          );
+          if (android) {
+            expect(rule['package_name'], ['com.fetu.app']);
+          } else {
+            expect(rule.containsKey('package_name'), isFalse);
+          }
+        }
+      }
     });
 
     test('поддерживает relay-модуль и дедуплицирует правила', () {
@@ -287,10 +357,18 @@ void main() {
       );
       expect(rules, [
         {
+          'process_name': ['stormdns', 'stormdns.exe', 'StormDNS'],
           'ip_cidr': ['9.9.9.9/32'],
           'outbound': 'direct',
         },
       ]);
+    });
+
+    test('обычному узлу bypass-правила модулей не нужны', () {
+      expect(
+        SingBoxModuleBuilder.buildRouteBypassRules(exitNode: _regularExit()),
+        isEmpty,
+      );
     });
   });
 
@@ -317,12 +395,57 @@ void main() {
           .cast<Map<String, dynamic>>();
       final sniffIndex = rules.indexWhere((r) => r['action'] == 'sniff');
       final bypassIndex = rules.indexWhere(
-        (r) => r['outbound'] == 'direct' && r['ip_cidr'] is List,
+        (r) =>
+            r['outbound'] == 'direct' &&
+            r['ip_cidr'] is List &&
+            r['process_name'] is List,
       );
       final hijackIndex = rules.indexWhere((r) => r['action'] == 'hijack-dns');
       expect(sniffIndex, 0);
       expect(bypassIndex, greaterThan(sniffIndex));
       expect(hijackIndex, greaterThan(bypassIndex));
+    });
+
+    test('на desktop генератор не оставляет глобальных IP/доменных bypass', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = false;
+      final config = jsonDecode(
+        SingBoxConfigGenerator.generate(
+          _olcrtcNode(),
+          moduleEndpoints: const {'olcrtc': endpoint},
+        ),
+      ) as Map<String, dynamic>;
+      final rules = ((config['route'] as Map)['rules'] as List).cast<Map>();
+      final directDestinationRules = rules.where(
+        (rule) =>
+            rule['outbound'] == 'direct' &&
+            (rule.containsKey('ip_cidr') || rule.containsKey('domain_suffix')),
+      );
+      expect(directDestinationRules, isNotEmpty);
+      for (final rule in directDestinationRules) {
+        expect(rule['process_name'], ['olcrtc', 'olcrtc.exe']);
+      }
+    });
+
+    test('на Android генератор привязывает bypass к модулю, а не к Fetu', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = true;
+      final config = jsonDecode(
+        SingBoxConfigGenerator.generate(
+          _olcrtcNode(),
+          moduleEndpoints: const {'olcrtc': endpoint},
+        ),
+      ) as Map<String, dynamic>;
+      final rules = ((config['route'] as Map)['rules'] as List).cast<Map>();
+      final directDestinationRules = rules.where(
+        (rule) =>
+            rule['outbound'] == 'direct' &&
+            (rule.containsKey('ip_cidr') || rule.containsKey('domain_suffix')),
+      );
+      expect(directDestinationRules, hasLength(2));
+      for (final rule in directDestinationRules) {
+        expect(rule['package_name'], ['com.fetu.app']);
+        expect(rule['process_name'], ['libolcrtc.so']);
+        expect(rule.containsKey('network'), isFalse);
+      }
     });
 
     test('module relay передаёт detour обычному exit-outbound', () {
