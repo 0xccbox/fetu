@@ -79,5 +79,19 @@ abstract final class CabinetConstants {
     'devices.rename',
     'devices.remove',
     'devices.issue',
+    'devices.settings',
+    'protection.catalog',
   };
+
+  /// Максимум доменов-исключений в одном списке настроек защиты.
+  static const int maxExceptionDomains = 500;
+
+  /// Максимум шаблонов и списков в каталоге защиты.
+  static const int maxProtectionEntries = 128;
+
+  /// Максимальная длина названия/описания шаблона или списка защиты.
+  static const int maxProtectionTextLength = 600;
+
+  /// Максимум доменов в одном запросе-исключении.
+  static const int maxExceptionDomainLength = 253;
 }

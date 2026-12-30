@@ -1425,5 +1425,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "Cihaz ayarları",
+  "cabinetSettingsManagedNote": "Bu anahtarın DNS koruması ve listeleri yönetici tarafından belirlenir.",
+  "cabinetSettingsUnavailableNote": "Sunucu filtre kataloğunu henüz yüklemedi — filtre yönetimi kullanılamıyor.",
+  "cabinetSettingsProtectionSection": "DNS koruması ve reklamlar",
+  "cabinetSettingsListsTitle": "Filtre listeleri",
+  "cabinetSettingsAllowTitle": "Engelleme (istisnalar)",
+  "cabinetSettingsBlockTitle": "Ek olarak engelle",
+  "cabinetSettingsSaved": "Kaydedildi. Değişiklikler VPN yeniden bağlanmadan birkaç saniye içinde uygulanır.",
+  "cabinetSettingsTrafficTitle": "Yönlendirme modu",
+  "cabinetSettingsTrafficSmart": "Akıllı",
+  "cabinetSettingsTrafficFull": "Tam",
+  "cabinetSettingsStrictDnsTitle": "Katı DNS",
+  "cabinetSettingsStrictDnsHint": "Tüm DNS trafiği yalnızca VPN üzerinden gider",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "Alan adı ekle",
+  "cabinetSettingsDomainInvalid": "Bir alan adı girin, örn. example.com",
+  "cabinetSettingsDomainLimit": "İstisna alan adı sınırına ulaşıldı",
+  "cabinetErrManaged": "Bu anahtarın koruma ayarları yönetici tarafından yönetilir.",
+  "cabinetErrListNotAllowed": "Bu liste sağlayıcının kurallarına göre kullanılamaz.",
+  "cabinetDeviceSettings": "Cihaz ayarları"
 }

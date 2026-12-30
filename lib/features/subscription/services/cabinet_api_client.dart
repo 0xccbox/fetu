@@ -18,6 +18,7 @@ import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/security/safe_link_policy.dart';
 import '../models/cabinet_api_config.dart';
 import '../models/cabinet_device.dart';
+import '../models/cabinet_settings.dart';
 import '../models/cabinet_text.dart';
 import 'cabinet_http_transport.dart';
 import 'subscription_url_policy.dart';
@@ -41,6 +42,12 @@ enum CabinetApiFailure {
 
   /// Ответ не соответствует формату.
   invalidResponse,
+
+  /// Настройки защищены администратором.
+  managedByAdmin,
+
+  /// Выбранный список запрещён глобальной политикой провайдера.
+  listNotAllowed,
 }
 
 /// Ошибка Cabinet API (без адресов и токенов в тексте).
@@ -185,6 +192,41 @@ class CabinetApiClient {
     return uri.toString();
   }
 
+  /// Настройки защиты DNS и маршрута устройства [id].
+  Future<CabinetDeviceSettings> getDeviceSettings(String id) async {
+    final json = await _call('GET', 'devices/${_segment(id)}/settings');
+    return CabinetDeviceSettings.fromJson(json);
+  }
+
+  /// Меняет только переданные поля настроек; возвращает обновлённый снимок.
+  Future<CabinetDeviceSettings> updateDeviceSettings(
+    String id, {
+    ProtectionSettings? protection,
+    String? trafficMode,
+    bool? strictDns,
+  }) async {
+    final body = <String, dynamic>{
+      if (protection != null) 'protection': protection.toJson(),
+      if (trafficMode != null) 'traffic_mode': trafficMode,
+      if (strictDns != null) 'strict_dns': strictDns,
+    };
+    if (body.isEmpty) {
+      throw const CabinetApiException(CabinetApiFailure.invalidResponse);
+    }
+    final json = await _call(
+      'PATCH',
+      'devices/${_segment(id)}/settings',
+      body: body,
+    );
+    return CabinetDeviceSettings.fromJson(json);
+  }
+
+  /// Каталог шаблонов и списков защиты для этого ключа.
+  Future<CabinetProtectionCatalog> protectionCatalog() async {
+    final json = await _call('GET', 'protection/catalog');
+    return CabinetProtectionCatalog.fromJson(json);
+  }
+
   static String _segment(String id) {
     final clean = CabinetTextSanitizer.cleanId(
       id,
@@ -232,7 +274,14 @@ class CabinetApiClient {
 
   static CabinetApiFailure _classify(int status, Object? error) {
     if (error == 'no_free_slot') return CabinetApiFailure.noFreeSlot;
+    if (error == 'protection_managed_by_admin') {
+      return CabinetApiFailure.managedByAdmin;
+    }
+    if (error == 'protection_list_not_allowed') {
+      return CabinetApiFailure.listNotAllowed;
+    }
     return switch (status) {
+      400 => CabinetApiFailure.invalidResponse,
       401 || 403 => CabinetApiFailure.notAllowed,
       404 => CabinetApiFailure.notFound,
       409 => CabinetApiFailure.notAllowed,

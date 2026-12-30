@@ -1639,5 +1639,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "Device settings",
+  "cabinetSettingsManagedNote": "DNS protection and lists for this key are set by the administrator.",
+  "cabinetSettingsUnavailableNote": "The server has not loaded the filter catalog yet — filter management is unavailable.",
+  "cabinetSettingsProtectionSection": "DNS protection & ads",
+  "cabinetSettingsListsTitle": "Filter lists",
+  "cabinetSettingsAllowTitle": "Do not block (exceptions)",
+  "cabinetSettingsBlockTitle": "Block additionally",
+  "cabinetSettingsSaved": "Saved. Changes apply in a few seconds without reconnecting the VPN.",
+  "cabinetSettingsTrafficTitle": "Routing mode",
+  "cabinetSettingsTrafficSmart": "Smart",
+  "cabinetSettingsTrafficFull": "Full",
+  "cabinetSettingsStrictDnsTitle": "Strict DNS",
+  "cabinetSettingsStrictDnsHint": "All DNS traffic goes through the VPN only",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "Add domain",
+  "cabinetSettingsDomainInvalid": "Enter a domain name, e.g. example.com",
+  "cabinetSettingsDomainLimit": "Exception domain limit reached",
+  "cabinetErrManaged": "Protection settings for this key are managed by the administrator.",
+  "cabinetErrListNotAllowed": "This list is not allowed by the provider's policy.",
+  "cabinetDeviceSettings": "Device settings"
 }

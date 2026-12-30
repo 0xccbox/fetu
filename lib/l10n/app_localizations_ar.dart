@@ -4575,4 +4575,68 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'تم نسخ البصمة';
+
+  @override
+  String get cabinetSettingsTitle => 'إعدادات الجهاز';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'تُضبط حماية DNS والقوائم لهذا المفتاح من قبل المسؤول.';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'لم يُحمّل الخادم دليل الفلاتر بعد — إدارة الفلاتر غير متاحة.';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'حماية DNS والإعلانات';
+
+  @override
+  String get cabinetSettingsListsTitle => 'قوائم التصفية';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'عدم الحظر (استثناءات)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'حظر إضافي';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'تم الحفظ. تُطبّق التغييرات خلال ثوانٍ دون إعادة اتصال VPN.';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'وضع التوجيه';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'ذكي';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'كامل';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'DNS صارم';
+
+  @override
+  String get cabinetSettingsStrictDnsHint => 'كل حركة DNS تمر عبر VPN فقط';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'إضافة نطاق';
+
+  @override
+  String get cabinetSettingsDomainInvalid => 'أدخل اسم نطاق، مثل example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit => 'تم بلوغ حد نطاقات الاستثناء';
+
+  @override
+  String get cabinetErrManaged => 'يدير المسؤول إعدادات الحماية لهذا المفتاح.';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'هذه القائمة غير مسموحة وفق قواعد المزود.';
+
+  @override
+  String get cabinetDeviceSettings => 'إعدادات الجهاز';
 }

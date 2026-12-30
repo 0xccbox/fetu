@@ -1425,5 +1425,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "ڈیوائس کی ترتیبات",
+  "cabinetSettingsManagedNote": "اس کلید کی DNS حفاظت اور فہرستیں منتظم مقرر کرتا ہے۔",
+  "cabinetSettingsUnavailableNote": "سرور نے فلٹر کیٹلاگ ابھی لوڈ نہیں کیا — فلٹر کا انتظام دستیاب نہیں۔",
+  "cabinetSettingsProtectionSection": "DNS حفاظت اور اشتہارات",
+  "cabinetSettingsListsTitle": "فلٹر فہرستیں",
+  "cabinetSettingsAllowTitle": "مسدود نہ کریں (استثنائیں)",
+  "cabinetSettingsBlockTitle": "اضافی طور پر مسدود کریں",
+  "cabinetSettingsSaved": "محفوظ ہو گیا۔ تبدیلیاں VPN دوبارہ جوڑے بغیر چند سیکنڈ میں لاگو ہو جائیں گی۔",
+  "cabinetSettingsTrafficTitle": "روٹنگ موڈ",
+  "cabinetSettingsTrafficSmart": "ہوشیار",
+  "cabinetSettingsTrafficFull": "مکمل",
+  "cabinetSettingsStrictDnsTitle": "سخت DNS",
+  "cabinetSettingsStrictDnsHint": "تمام DNS ٹریفک صرف VPN سے گزرتا ہے",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "ڈومین شامل کریں",
+  "cabinetSettingsDomainInvalid": "ڈومین کا نام درج کریں، مثلاً example.com",
+  "cabinetSettingsDomainLimit": "استثنائی ڈومینز کی حد مکمل ہو گئی",
+  "cabinetErrManaged": "اس کلید کی حفاظتی ترتیبات کو منتظم کنٹرول کرتا ہے۔",
+  "cabinetErrListNotAllowed": "یہ فہرست فراہم کنندہ کے قواعد کے تحت قابل اجازت نہیں۔",
+  "cabinetDeviceSettings": "ڈیوائس کی ترتیبات"
 }

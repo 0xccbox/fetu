@@ -4626,4 +4626,71 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'فنگر پرنٹ کاپی ہو گیا';
+
+  @override
+  String get cabinetSettingsTitle => 'ڈیوائس کی ترتیبات';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'اس کلید کی DNS حفاظت اور فہرستیں منتظم مقرر کرتا ہے۔';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'سرور نے فلٹر کیٹلاگ ابھی لوڈ نہیں کیا — فلٹر کا انتظام دستیاب نہیں۔';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'DNS حفاظت اور اشتہارات';
+
+  @override
+  String get cabinetSettingsListsTitle => 'فلٹر فہرستیں';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'مسدود نہ کریں (استثنائیں)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'اضافی طور پر مسدود کریں';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'محفوظ ہو گیا۔ تبدیلیاں VPN دوبارہ جوڑے بغیر چند سیکنڈ میں لاگو ہو جائیں گی۔';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'روٹنگ موڈ';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'ہوشیار';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'مکمل';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'سخت DNS';
+
+  @override
+  String get cabinetSettingsStrictDnsHint =>
+      'تمام DNS ٹریفک صرف VPN سے گزرتا ہے';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'ڈومین شامل کریں';
+
+  @override
+  String get cabinetSettingsDomainInvalid =>
+      'ڈومین کا نام درج کریں، مثلاً example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit => 'استثنائی ڈومینز کی حد مکمل ہو گئی';
+
+  @override
+  String get cabinetErrManaged =>
+      'اس کلید کی حفاظتی ترتیبات کو منتظم کنٹرول کرتا ہے۔';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'یہ فہرست فراہم کنندہ کے قواعد کے تحت قابل اجازت نہیں۔';
+
+  @override
+  String get cabinetDeviceSettings => 'ڈیوائس کی ترتیبات';
 }

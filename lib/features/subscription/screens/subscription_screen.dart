@@ -75,7 +75,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       );
       return;
     }
-    await showCabinetDevicesSheet(context, client: client, config: api);
+    await showCabinetDevicesSheet(
+      context,
+      client: client,
+      config: api,
+      subscriptionUrl: controller.subscriptionUrl,
+    );
   }
 
   /// Нажатие на кнопку плашки: ссылка (с проверкой) или управление устройствами.

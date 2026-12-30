@@ -4608,4 +4608,71 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'اثر انگشت کپی شد';
+
+  @override
+  String get cabinetSettingsTitle => 'تنظیمات دستگاه';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'حفاظت DNS و فهرست‌های این کلید را مدیر تعیین می‌کند.';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'سرور هنوز فهرست فیلترها را بارگیری نکرده است — مدیریت فیلترها در دسترس نیست.';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'حفاظت DNS و تبلیغات';
+
+  @override
+  String get cabinetSettingsListsTitle => 'فهرست‌های فیلتر';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'مسدود نکن (استثناها)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'مسدودسازی اضافی';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'ذخیره شد. تغییرات بدون اتصال مجدد VPN در چند ثانیه اعمال می‌شوند.';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'حالت مسیریابی';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'هوشمند';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'کامل';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'DNS سخت‌گیرانه';
+
+  @override
+  String get cabinetSettingsStrictDnsHint =>
+      'تمام ترافیک DNS فقط از VPN عبور می‌کند';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'افزودن دامنه';
+
+  @override
+  String get cabinetSettingsDomainInvalid =>
+      'نام دامنه را وارد کنید، مثلاً example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit => 'به حد دامنه‌های استثنا رسیدید';
+
+  @override
+  String get cabinetErrManaged =>
+      'تنظیمات حفاظت این کلید را مدیر کنترل می‌کند.';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'این فهرست طبق قواعد ارائه‌دهنده مجاز نیست.';
+
+  @override
+  String get cabinetDeviceSettings => 'تنظیمات دستگاه';
 }

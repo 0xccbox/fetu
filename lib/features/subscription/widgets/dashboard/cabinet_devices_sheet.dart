@@ -16,12 +16,16 @@ import '../../models/cabinet_api_config.dart';
 import '../../models/cabinet_device.dart';
 import '../../services/cabinet_api_client.dart';
 import '../../services/device_key_issuer.dart';
+import 'cabinet_settings_sheet.dart';
+
+part 'cabinet_devices_sheet_parts.dart';
 
 /// Открывает шторку управления устройствами через Cabinet API провайдера.
 Future<void> showCabinetDevicesSheet(
   BuildContext context, {
   required CabinetApiClient client,
   required CabinetApiConfig config,
+  String? subscriptionUrl,
 }) {
   return showAppSheet<void>(
     context,
@@ -31,15 +35,21 @@ Future<void> showCabinetDevicesSheet(
     builder: (_) => _DevicesSheet(
       controller: CabinetDevicesController(client)..load(),
       config: config,
+      subscriptionUrl: subscriptionUrl,
     ),
   );
 }
 
 class _DevicesSheet extends StatefulWidget {
-  const _DevicesSheet({required this.controller, required this.config});
+  const _DevicesSheet({
+    required this.controller,
+    required this.config,
+    this.subscriptionUrl,
+  });
 
   final CabinetDevicesController controller;
   final CabinetApiConfig config;
+  final String? subscriptionUrl;
 
   @override
   State<_DevicesSheet> createState() => _DevicesSheetState();
@@ -60,6 +70,8 @@ class _DevicesSheetState extends State<_DevicesSheet> {
         CabinetApiFailure.noFreeSlot => l10n.cabinetErrNoSlot,
         CabinetApiFailure.rateLimited => l10n.cabinetErrRateLimited,
         CabinetApiFailure.invalidResponse => l10n.cabinetErrInvalid,
+        CabinetApiFailure.managedByAdmin => l10n.cabinetErrManaged,
+        CabinetApiFailure.listNotAllowed => l10n.cabinetErrListNotAllowed,
       };
 
   Future<String?> _askName(String title, {String initial = ''}) =>
@@ -72,6 +84,22 @@ class _DevicesSheetState extends State<_DevicesSheet> {
     final name = await _askName(l10n.cabinetDeviceRename, initial: device.name);
     if (name == null || name.isEmpty || name == device.name) return;
     await widget.controller.rename(device.id, name);
+  }
+
+  Future<void> _openSettings(CabinetDevice device) async {
+    final client = CabinetApiClient.create(
+      config: widget.config,
+      subscriptionUrl: widget.subscriptionUrl,
+    );
+    if (client == null) return;
+    await showCabinetSettingsSheet(
+      context,
+      client: client,
+      deviceId: device.id,
+      config: widget.config,
+    );
+    if (!mounted) return;
+    await widget.controller.load();
   }
 
   Future<void> _remove(CabinetDevice device) async {
@@ -245,6 +273,9 @@ class _DevicesSheetState extends State<_DevicesSheet> {
                           enabled: !controller.busy,
                           canRename: widget.config.supports('devices.rename'),
                           canRemove: widget.config.supports('devices.remove'),
+                          canSettings: widget.config.canManageSettings &&
+                              widget.config.supports('protection.catalog'),
+                          onSettings: () => _openSettings(device),
                           onRename: () => _rename(device),
                           onRemove: () => _remove(device),
                         ),
@@ -290,8 +321,10 @@ class _DeviceTile extends StatelessWidget {
     required this.enabled,
     required this.canRename,
     required this.canRemove,
+    required this.canSettings,
     required this.onRename,
     required this.onRemove,
+    required this.onSettings,
   });
 
   final CabinetDevice device;
@@ -299,8 +332,10 @@ class _DeviceTile extends StatelessWidget {
   final bool enabled;
   final bool canRename;
   final bool canRemove;
+  final bool canSettings;
   final VoidCallback onRename;
   final VoidCallback onRemove;
+  final VoidCallback onSettings;
 
   static IconData _icon(CabinetDeviceKind kind) => switch (kind) {
         CabinetDeviceKind.phone => Icons.smartphone_outlined,
@@ -322,7 +357,7 @@ class _DeviceTile extends StatelessWidget {
       leading: Icon(_icon(device.kind)),
       title: Text(device.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
-      trailing: !canRename && !canRemove
+      trailing: !canRename && !canRemove && !canSettings
           ? null
           : Builder(
               builder: (btnContext) => FocusHighlightBox(
@@ -337,19 +372,33 @@ class _DeviceTile extends StatelessWidget {
                             btnContext,
                             title: device.name,
                             estimatedHeight: PopoverMetrics.estimateHeight(
-                              (canRename ? 1 : 0) + (canRemove ? 1 : 0),
+                              (canRename ? 1 : 0) +
+                                  (canRemove ? 1 : 0) +
+                                  (canSettings ? 1 : 0),
                             ),
                             builder: (popoverContext) => Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (canSettings)
+                                  PopoverTile.action(
+                                    icon: Icons.tune_rounded,
+                                    title: l10n.cabinetDeviceSettings,
+                                    showChevron: false,
+                                    autofocus: true,
+                                    cascadeIndex: 0,
+                                    onTap: () => Navigator.pop(
+                                      popoverContext,
+                                      onSettings,
+                                    ),
+                                  ),
                                 if (canRename)
                                   PopoverTile.action(
                                     icon: Icons.edit_outlined,
                                     title: l10n.cabinetDeviceRename,
                                     showChevron: false,
-                                    autofocus: true,
-                                    cascadeIndex: 0,
+                                    autofocus: !canSettings,
+                                    cascadeIndex: canSettings ? 1 : 0,
                                     onTap: () => Navigator.pop(
                                       popoverContext,
                                       onRename,
@@ -361,8 +410,9 @@ class _DeviceTile extends StatelessWidget {
                                     title: l10n.cabinetDeviceRemove,
                                     destructive: true,
                                     showChevron: false,
-                                    autofocus: !canRename,
-                                    cascadeIndex: canRename ? 1 : 0,
+                                    autofocus: !canSettings && !canRename,
+                                    cascadeIndex: (canSettings ? 1 : 0) +
+                                        (canRename ? 1 : 0),
                                     onTap: () => Navigator.pop(
                                       popoverContext,
                                       onRemove,
@@ -381,116 +431,6 @@ class _DeviceTile extends StatelessWidget {
                 ),
               ),
             ),
-    );
-  }
-}
-
-/// Выданная ссылка нового устройства: показывается один раз.
-class _IssuedBox extends StatelessWidget {
-  const _IssuedBox({required this.url, required this.onDone});
-
-  final String url;
-  final VoidCallback onDone;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final palette = context.palette;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surfaceVariant.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.cabinetDeviceIssued,
-            style:
-                AppTypography.labelMedium.copyWith(color: palette.textPrimary),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.cabinetDeviceIssuedHint,
-            style: AppTypography.caption.copyWith(color: palette.textSecondary),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilledButton.tonalIcon(
-                icon: const Icon(Icons.copy, size: 17),
-                label: Text(l10n.cabinetDeviceCopyLink),
-                onPressed: () async {
-                  await copySensitiveText(url);
-                  if (context.mounted) {
-                    AppNoticeHost.show(
-                      context,
-                      AppNoticeData(
-                        message: l10n.subLinkCopiedSafely,
-                        icon: Icons.copy_rounded,
-                      ),
-                    );
-                  }
-                },
-              ),
-              TextButton(onPressed: onDone, child: Text(l10n.commonClose)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Диалог ввода имени устройства; сам владеет контроллером текста, поэтому
-/// освобождает его только после завершения анимации закрытия.
-class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.title, required this.initial});
-
-  final String title;
-  final String initial;
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  late final TextEditingController _text =
-      TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(widget.title),
-      content: DpadSingleLineFieldScope(
-        controller: _text,
-        child: TextField(
-          controller: _text,
-          autofocus: true,
-          maxLength: CabinetConstants.maxDeviceNameLength,
-          decoration: InputDecoration(labelText: l10n.cabinetDeviceRenameTitle),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.actionCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_text.text.trim()),
-          child: Text(l10n.actionSave),
-        ),
-      ],
     );
   }
 }

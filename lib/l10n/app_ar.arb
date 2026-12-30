@@ -1425,5 +1425,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "إعدادات الجهاز",
+  "cabinetSettingsManagedNote": "تُضبط حماية DNS والقوائم لهذا المفتاح من قبل المسؤول.",
+  "cabinetSettingsUnavailableNote": "لم يُحمّل الخادم دليل الفلاتر بعد — إدارة الفلاتر غير متاحة.",
+  "cabinetSettingsProtectionSection": "حماية DNS والإعلانات",
+  "cabinetSettingsListsTitle": "قوائم التصفية",
+  "cabinetSettingsAllowTitle": "عدم الحظر (استثناءات)",
+  "cabinetSettingsBlockTitle": "حظر إضافي",
+  "cabinetSettingsSaved": "تم الحفظ. تُطبّق التغييرات خلال ثوانٍ دون إعادة اتصال VPN.",
+  "cabinetSettingsTrafficTitle": "وضع التوجيه",
+  "cabinetSettingsTrafficSmart": "ذكي",
+  "cabinetSettingsTrafficFull": "كامل",
+  "cabinetSettingsStrictDnsTitle": "DNS صارم",
+  "cabinetSettingsStrictDnsHint": "كل حركة DNS تمر عبر VPN فقط",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "إضافة نطاق",
+  "cabinetSettingsDomainInvalid": "أدخل اسم نطاق، مثل example.com",
+  "cabinetSettingsDomainLimit": "تم بلوغ حد نطاقات الاستثناء",
+  "cabinetErrManaged": "يدير المسؤول إعدادات الحماية لهذا المفتاح.",
+  "cabinetErrListNotAllowed": "هذه القائمة غير مسموحة وفق قواعد المزود.",
+  "cabinetDeviceSettings": "إعدادات الجهاز"
 }

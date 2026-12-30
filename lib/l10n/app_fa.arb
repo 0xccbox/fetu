@@ -1425,5 +1425,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "تنظیمات دستگاه",
+  "cabinetSettingsManagedNote": "حفاظت DNS و فهرست‌های این کلید را مدیر تعیین می‌کند.",
+  "cabinetSettingsUnavailableNote": "سرور هنوز فهرست فیلترها را بارگیری نکرده است — مدیریت فیلترها در دسترس نیست.",
+  "cabinetSettingsProtectionSection": "حفاظت DNS و تبلیغات",
+  "cabinetSettingsListsTitle": "فهرست‌های فیلتر",
+  "cabinetSettingsAllowTitle": "مسدود نکن (استثناها)",
+  "cabinetSettingsBlockTitle": "مسدودسازی اضافی",
+  "cabinetSettingsSaved": "ذخیره شد. تغییرات بدون اتصال مجدد VPN در چند ثانیه اعمال می‌شوند.",
+  "cabinetSettingsTrafficTitle": "حالت مسیریابی",
+  "cabinetSettingsTrafficSmart": "هوشمند",
+  "cabinetSettingsTrafficFull": "کامل",
+  "cabinetSettingsStrictDnsTitle": "DNS سخت‌گیرانه",
+  "cabinetSettingsStrictDnsHint": "تمام ترافیک DNS فقط از VPN عبور می‌کند",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "افزودن دامنه",
+  "cabinetSettingsDomainInvalid": "نام دامنه را وارد کنید، مثلاً example.com",
+  "cabinetSettingsDomainLimit": "به حد دامنه‌های استثنا رسیدید",
+  "cabinetErrManaged": "تنظیمات حفاظت این کلید را مدیر کنترل می‌کند.",
+  "cabinetErrListNotAllowed": "این فهرست طبق قواعد ارائه‌دهنده مجاز نیست.",
+  "cabinetDeviceSettings": "تنظیمات دستگاه"
 }

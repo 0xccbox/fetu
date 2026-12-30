@@ -4615,4 +4615,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'Fingerprint copied';
+
+  @override
+  String get cabinetSettingsTitle => 'Device settings';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'DNS protection and lists for this key are set by the administrator.';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'The server has not loaded the filter catalog yet — filter management is unavailable.';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'DNS protection & ads';
+
+  @override
+  String get cabinetSettingsListsTitle => 'Filter lists';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'Do not block (exceptions)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'Block additionally';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'Saved. Changes apply in a few seconds without reconnecting the VPN.';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'Routing mode';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'Smart';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'Full';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'Strict DNS';
+
+  @override
+  String get cabinetSettingsStrictDnsHint =>
+      'All DNS traffic goes through the VPN only';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'Add domain';
+
+  @override
+  String get cabinetSettingsDomainInvalid =>
+      'Enter a domain name, e.g. example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit => 'Exception domain limit reached';
+
+  @override
+  String get cabinetErrManaged =>
+      'Protection settings for this key are managed by the administrator.';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'This list is not allowed by the provider\'s policy.';
+
+  @override
+  String get cabinetDeviceSettings => 'Device settings';
 }

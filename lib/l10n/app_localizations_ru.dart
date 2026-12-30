@@ -4636,4 +4636,71 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'Отпечаток скопирован';
+
+  @override
+  String get cabinetSettingsTitle => 'Настройки устройства';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'Списки и настройки DNS-защиты этого ключа задаёт администратор.';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'Сервер пока не загрузил каталог списков — управление фильтрами недоступно.';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'Защита DNS и реклама';
+
+  @override
+  String get cabinetSettingsListsTitle => 'Списки фильтрации';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'Не блокировать (исключения)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'Блокировать дополнительно';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'Сохранено. Изменения применятся за несколько секунд без переподключения VPN.';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'Режим маршрута';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'Умный';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'Полный';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'Строгий DNS';
+
+  @override
+  String get cabinetSettingsStrictDnsHint => 'Весь DNS идёт только через VPN';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'Добавить домен';
+
+  @override
+  String get cabinetSettingsDomainInvalid =>
+      'Введите имя домена, например example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit =>
+      'Достигнут предел числа доменов-исключений';
+
+  @override
+  String get cabinetErrManaged =>
+      'Настройки защиты этого ключа задаёт администратор.';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'Этот список недоступен по правилам провайдера.';
+
+  @override
+  String get cabinetDeviceSettings => 'Настройки устройства';
 }

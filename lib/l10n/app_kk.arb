@@ -1425,5 +1425,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "Құрылғы параметрлері",
+  "cabinetSettingsManagedNote": "Бұл кілттің DNS қорғауын және тізімдерін әкімші белгілейді.",
+  "cabinetSettingsUnavailableNote": "Сервер сүзгі каталогын әлі жүктемеді — сүзгілерді басқару қолжетімсіз.",
+  "cabinetSettingsProtectionSection": "DNS қорғанысы және жарнама",
+  "cabinetSettingsListsTitle": "Сүзгілеу тізімдері",
+  "cabinetSettingsAllowTitle": "Блоктамау (ерекшеліктер)",
+  "cabinetSettingsBlockTitle": "Қосымша блоктау",
+  "cabinetSettingsSaved": "Сақталды. Өзгерістер VPN қайта қосылмай-ақ бірнеше секундта қолданылады.",
+  "cabinetSettingsTrafficTitle": "Маршрут режимі",
+  "cabinetSettingsTrafficSmart": "Ақылды",
+  "cabinetSettingsTrafficFull": "Толық",
+  "cabinetSettingsStrictDnsTitle": "Қатаң DNS",
+  "cabinetSettingsStrictDnsHint": "Барлық DNS трафигі тек VPN арқылы өтеді",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "Домен қосу",
+  "cabinetSettingsDomainInvalid": "Домен атауын енгізіңіз, мысалы example.com",
+  "cabinetSettingsDomainLimit": "Ерекшелік домендер санының шегіне жетті",
+  "cabinetErrManaged": "Бұл кілттің қорғау параметрлерін әкімші басқарады.",
+  "cabinetErrListNotAllowed": "Бұл тізім провайдер ережесі бойынша рұқсат етілмеген.",
+  "cabinetDeviceSettings": "Құрылғы параметрлері"
 }

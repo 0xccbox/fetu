@@ -34,6 +34,12 @@ class CabinetApiConfig {
   /// Возможен ли экран управления устройствами.
   bool get canManageDevices => supports('devices.list');
 
+  /// Можно ли менять настройки защиты DNS и режима маршрута устройства.
+  bool get canManageSettings => supports('devices.settings');
+
+  /// Можно ли получить каталог шаблонов и списков защиты.
+  bool get canReadProtectionCatalog => supports('protection.catalog');
+
   /// Разбирает блок; `null`, если адрес небезопасен или возможностей нет.
   static CabinetApiConfig? fromJson(Object? raw) {
     if (raw is! Map) return null;

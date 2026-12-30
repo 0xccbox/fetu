@@ -4631,4 +4631,71 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'Parmak izi kopyalandı';
+
+  @override
+  String get cabinetSettingsTitle => 'Cihaz ayarları';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'Bu anahtarın DNS koruması ve listeleri yönetici tarafından belirlenir.';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'Sunucu filtre kataloğunu henüz yüklemedi — filtre yönetimi kullanılamıyor.';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'DNS koruması ve reklamlar';
+
+  @override
+  String get cabinetSettingsListsTitle => 'Filtre listeleri';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'Engelleme (istisnalar)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'Ek olarak engelle';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'Kaydedildi. Değişiklikler VPN yeniden bağlanmadan birkaç saniye içinde uygulanır.';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'Yönlendirme modu';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'Akıllı';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'Tam';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'Katı DNS';
+
+  @override
+  String get cabinetSettingsStrictDnsHint =>
+      'Tüm DNS trafiği yalnızca VPN üzerinden gider';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'Alan adı ekle';
+
+  @override
+  String get cabinetSettingsDomainInvalid =>
+      'Bir alan adı girin, örn. example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit => 'İstisna alan adı sınırına ulaşıldı';
+
+  @override
+  String get cabinetErrManaged =>
+      'Bu anahtarın koruma ayarları yönetici tarafından yönetilir.';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'Bu liste sağlayıcının kurallarına göre kullanılamaz.';
+
+  @override
+  String get cabinetDeviceSettings => 'Cihaz ayarları';
 }

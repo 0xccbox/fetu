@@ -8175,6 +8175,126 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Отпечаток скопирован'**
   String get settingsSignatureCopied;
+
+  /// No description provided for @cabinetSettingsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки устройства'**
+  String get cabinetSettingsTitle;
+
+  /// No description provided for @cabinetSettingsManagedNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки и настройки DNS-защиты этого ключа задаёт администратор.'**
+  String get cabinetSettingsManagedNote;
+
+  /// No description provided for @cabinetSettingsUnavailableNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер пока не загрузил каталог списков — управление фильтрами недоступно.'**
+  String get cabinetSettingsUnavailableNote;
+
+  /// No description provided for @cabinetSettingsProtectionSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита DNS и реклама'**
+  String get cabinetSettingsProtectionSection;
+
+  /// No description provided for @cabinetSettingsListsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки фильтрации'**
+  String get cabinetSettingsListsTitle;
+
+  /// No description provided for @cabinetSettingsAllowTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не блокировать (исключения)'**
+  String get cabinetSettingsAllowTitle;
+
+  /// No description provided for @cabinetSettingsBlockTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокировать дополнительно'**
+  String get cabinetSettingsBlockTitle;
+
+  /// No description provided for @cabinetSettingsSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранено. Изменения применятся за несколько секунд без переподключения VPN.'**
+  String get cabinetSettingsSaved;
+
+  /// No description provided for @cabinetSettingsTrafficTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим маршрута'**
+  String get cabinetSettingsTrafficTitle;
+
+  /// No description provided for @cabinetSettingsTrafficSmart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умный'**
+  String get cabinetSettingsTrafficSmart;
+
+  /// No description provided for @cabinetSettingsTrafficFull.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полный'**
+  String get cabinetSettingsTrafficFull;
+
+  /// No description provided for @cabinetSettingsStrictDnsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строгий DNS'**
+  String get cabinetSettingsStrictDnsTitle;
+
+  /// No description provided for @cabinetSettingsStrictDnsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь DNS идёт только через VPN'**
+  String get cabinetSettingsStrictDnsHint;
+
+  /// No description provided for @cabinetSettingsDomainHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'example.com'**
+  String get cabinetSettingsDomainHint;
+
+  /// No description provided for @cabinetSettingsAddDomain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить домен'**
+  String get cabinetSettingsAddDomain;
+
+  /// No description provided for @cabinetSettingsDomainInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите имя домена, например example.com'**
+  String get cabinetSettingsDomainInvalid;
+
+  /// No description provided for @cabinetSettingsDomainLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Достигнут предел числа доменов-исключений'**
+  String get cabinetSettingsDomainLimit;
+
+  /// No description provided for @cabinetErrManaged.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки защиты этого ключа задаёт администратор.'**
+  String get cabinetErrManaged;
+
+  /// No description provided for @cabinetErrListNotAllowed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот список недоступен по правилам провайдера.'**
+  String get cabinetErrListNotAllowed;
+
+  /// No description provided for @cabinetDeviceSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки устройства'**
+  String get cabinetDeviceSettings;
 }
 
 class _AppLocalizationsDelegate

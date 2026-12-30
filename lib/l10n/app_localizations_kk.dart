@@ -4642,4 +4642,72 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get settingsSignatureCopied => 'Із көшірілді';
+
+  @override
+  String get cabinetSettingsTitle => 'Құрылғы параметрлері';
+
+  @override
+  String get cabinetSettingsManagedNote =>
+      'Бұл кілттің DNS қорғауын және тізімдерін әкімші белгілейді.';
+
+  @override
+  String get cabinetSettingsUnavailableNote =>
+      'Сервер сүзгі каталогын әлі жүктемеді — сүзгілерді басқару қолжетімсіз.';
+
+  @override
+  String get cabinetSettingsProtectionSection => 'DNS қорғанысы және жарнама';
+
+  @override
+  String get cabinetSettingsListsTitle => 'Сүзгілеу тізімдері';
+
+  @override
+  String get cabinetSettingsAllowTitle => 'Блоктамау (ерекшеліктер)';
+
+  @override
+  String get cabinetSettingsBlockTitle => 'Қосымша блоктау';
+
+  @override
+  String get cabinetSettingsSaved =>
+      'Сақталды. Өзгерістер VPN қайта қосылмай-ақ бірнеше секундта қолданылады.';
+
+  @override
+  String get cabinetSettingsTrafficTitle => 'Маршрут режимі';
+
+  @override
+  String get cabinetSettingsTrafficSmart => 'Ақылды';
+
+  @override
+  String get cabinetSettingsTrafficFull => 'Толық';
+
+  @override
+  String get cabinetSettingsStrictDnsTitle => 'Қатаң DNS';
+
+  @override
+  String get cabinetSettingsStrictDnsHint =>
+      'Барлық DNS трафигі тек VPN арқылы өтеді';
+
+  @override
+  String get cabinetSettingsDomainHint => 'example.com';
+
+  @override
+  String get cabinetSettingsAddDomain => 'Домен қосу';
+
+  @override
+  String get cabinetSettingsDomainInvalid =>
+      'Домен атауын енгізіңіз, мысалы example.com';
+
+  @override
+  String get cabinetSettingsDomainLimit =>
+      'Ерекшелік домендер санының шегіне жетті';
+
+  @override
+  String get cabinetErrManaged =>
+      'Бұл кілттің қорғау параметрлерін әкімші басқарады.';
+
+  @override
+  String get cabinetErrListNotAllowed =>
+      'Бұл тізім провайдер ережесі бойынша рұқсат етілмеген.';
+
+  @override
+  String get cabinetDeviceSettings => 'Құрылғы параметрлері';
 }

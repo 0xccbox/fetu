@@ -2333,5 +2333,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cabinetSettingsTitle": "Настройки устройства",
+  "cabinetSettingsManagedNote": "Списки и настройки DNS-защиты этого ключа задаёт администратор.",
+  "cabinetSettingsUnavailableNote": "Сервер пока не загрузил каталог списков — управление фильтрами недоступно.",
+  "cabinetSettingsProtectionSection": "Защита DNS и реклама",
+  "cabinetSettingsListsTitle": "Списки фильтрации",
+  "cabinetSettingsAllowTitle": "Не блокировать (исключения)",
+  "cabinetSettingsBlockTitle": "Блокировать дополнительно",
+  "cabinetSettingsSaved": "Сохранено. Изменения применятся за несколько секунд без переподключения VPN.",
+  "cabinetSettingsTrafficTitle": "Режим маршрута",
+  "cabinetSettingsTrafficSmart": "Умный",
+  "cabinetSettingsTrafficFull": "Полный",
+  "cabinetSettingsStrictDnsTitle": "Строгий DNS",
+  "cabinetSettingsStrictDnsHint": "Весь DNS идёт только через VPN",
+  "cabinetSettingsDomainHint": "example.com",
+  "cabinetSettingsAddDomain": "Добавить домен",
+  "cabinetSettingsDomainInvalid": "Введите имя домена, например example.com",
+  "cabinetSettingsDomainLimit": "Достигнут предел числа доменов-исключений",
+  "cabinetErrManaged": "Настройки защиты этого ключа задаёт администратор.",
+  "cabinetErrListNotAllowed": "Этот список недоступен по правилам провайдера.",
+  "cabinetDeviceSettings": "Настройки устройства"
 }
