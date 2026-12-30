@@ -7,6 +7,8 @@ import '../../../core/security/safe_link_policy.dart';
 import '../../subscription/models/cabinet_content.dart';
 import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_branding.dart';
+import '../../subscription/widgets/dashboard/cabinet_ui_support.dart'
+    show cabinetIcon;
 import 'external_link_confirm_sheet.dart';
 import 'provider_quick_links.dart';
 
@@ -225,7 +227,7 @@ class ProviderLinksBar extends StatelessWidget {
     }
     return ProviderLink._(
       uri,
-      Icons.link,
+      cabinetIcon(icon, fallback: Icons.link),
       _LinkKind.custom,
       resolvedLabel.isEmpty ? null : resolvedLabel,
     );

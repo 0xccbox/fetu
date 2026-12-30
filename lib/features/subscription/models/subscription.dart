@@ -316,6 +316,9 @@ class Subscription {
         branding!.description!.trim().isNotEmpty) {
       return branding!.description!.trim();
     }
+    if (description != null && description!.trim().isNotEmpty) {
+      return description!.trim();
+    }
     return null;
   }
 

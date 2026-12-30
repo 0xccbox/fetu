@@ -8,7 +8,10 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
+
+const bool _isWeb = bool.fromEnvironment('dart.library.js_interop') ||
+    bool.fromEnvironment('dart.library.html');
 
 /// Логическая платформа выполнения приложения.
 enum PlatformKind {
@@ -42,7 +45,7 @@ class PlatformCapabilities {
 
   /// Возможности реальной платформы, на которой выполняется приложение.
   factory PlatformCapabilities.current() {
-    if (kIsWeb) return const PlatformCapabilities(PlatformKind.web);
+    if (_isWeb) return const PlatformCapabilities(PlatformKind.web);
     return PlatformCapabilities(_hostPlatformKind());
   }
 
