@@ -233,7 +233,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     } else if (view.disconnecting) {
       rawHintText = l10n.connectionStageDisconnectingHint;
     } else if (view.switching) {
-      rawHintText = l10n.connectionStageSwitchingHint;
+      rawHintText = '';
     } else if (tone == StatusTone.progress) {
       rawHintText = l10n.connectionStageHint;
     } else {
@@ -304,7 +304,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               )
             : KeyedSubtree(
                 key: ValueKey<String>(
-                  'idle-${tone.name}-$isWarning-$hasPause-'
+                  'idle-${tone.name}-${view.switching}-$isWarning-$hasPause-'
                   '${offer.primaryAction.name}-${offer.showsMore}',
                 ),
                 child: _buildIdleBody(
@@ -353,7 +353,9 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               '${l10n.metricTime}: $timeValue, '
               '${l10n.telemetryDownload}: ${ConnectionMetrics.formatSpeed(view.download)}, '
               '$trafficText'
-          : '$statusText. $hintText',
+          : hintText.isEmpty
+              ? statusText
+              : '$statusText. $hintText',
       child: ProtectionTemplateSwipeScope(
         activeTemplate: widget.activeTemplate,
         onSelect: widget.onSelectTemplate,
@@ -450,41 +452,26 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
         ),
       );
     }
+    final topPad = HomeHeaderGeometry.notchClearanceFor(context);
+    if (widget.view.switching) {
+      return _SwitchingProgressBody(topPad: topPad, extraBottom: extraBottom);
+    }
     if (tone == StatusTone.progress && widget.onCancelConnecting != null) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: extraBottom),
-        child: ConnectionCancelBody(
-          hintText: hintText,
-          onCancel: widget.onCancelConnecting,
-        ),
+      return ConnectionCancelBody(
+        hintText: hintText,
+        onCancel: widget.onCancelConnecting,
+        extraBottom: extraBottom,
       );
     }
-    final icon = promptAdd
-        ? Icons.dns_outlined
-        : tone == StatusTone.progress
-            ? Icons.lock_clock_outlined
-            : Icons.touch_app_outlined;
-    final text = AppAnimatedText(
-      hintText,
-      maxLines: 2,
-      style: AppTypography.bodySmall.copyWith(color: scheme.onSurfaceVariant),
-    );
-    // Текст и значок уже озвучены общим описанием карточки; отдельные узлы
-    // семантики нужны только интерактивным кнопкам.
-    return ExcludeSemantics(
-      child: Center(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 15, 16, 15 + extraBottom),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Flexible(child: text),
-            ],
-          ),
-        ),
-      ),
+    return _IdleHintBody(
+      icon: promptAdd
+          ? Icons.dns_outlined
+          : tone == StatusTone.progress
+              ? Icons.lock_clock_outlined
+              : Icons.touch_app_outlined,
+      hintText: hintText,
+      topPad: topPad,
+      extraBottom: extraBottom,
     );
   }
 }

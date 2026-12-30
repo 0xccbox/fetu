@@ -82,6 +82,17 @@ class HomeHeaderGeometry {
   /// Отступ верхней грани карточки в развёрнутом виде (под бейджем).
   static const double expandedCardTop = 12;
 
+  /// Минимальный внутренний отступ сверху карточки, чтобы текст и кнопки
+  /// никогда не уходили под врезанный бейдж статуса (высота 26 dp при
+  /// `expandedCardTop = 12` означает свес ~14 dp внутрь карточки).
+  static double notchClearanceFor(BuildContext context) {
+    final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
+      1.0,
+      2.2,
+    );
+    return 14.0 + 6.0 * scale;
+  }
+
   /// Нижний отступ под врезанную полосу шаблонов (сохраняет зону нажатия 48 dp).
   static const double expandedTemplateBottom = 24;
 

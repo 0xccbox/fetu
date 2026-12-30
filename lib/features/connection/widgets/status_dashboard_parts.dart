@@ -414,3 +414,80 @@ class _ActiveMetricsRow extends StatelessWidget {
     );
   }
 }
+
+/// Тихий индикатор переключения сервера без лишнего текста и кнопки «Отмена».
+class _SwitchingProgressBody extends StatelessWidget {
+  const _SwitchingProgressBody({
+    required this.topPad,
+    required this.extraBottom,
+  });
+
+  final double topPad;
+  final double extraBottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = AppColors.brandFor(Theme.of(context).brightness);
+    return ExcludeSemantics(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(24, topPad, 24, 12 + extraBottom),
+          child: SizedBox(
+            width: 112,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                color: brand,
+                backgroundColor: brand.withValues(alpha: 0.16),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Спокойная подсказка состояния выключенной карточки с отступом под бейдж.
+class _IdleHintBody extends StatelessWidget {
+  const _IdleHintBody({
+    required this.icon,
+    required this.hintText,
+    required this.topPad,
+    required this.extraBottom,
+  });
+
+  final IconData icon;
+  final String hintText;
+  final double topPad;
+  final double extraBottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, topPad, 16, 12 + extraBottom),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Flexible(
+                child: AppAnimatedText(
+                  hintText,
+                  maxLines: 2,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

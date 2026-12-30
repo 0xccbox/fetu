@@ -1,7 +1,9 @@
 // Тесты кнопки «Отмена» на карточке статуса во время подключения.
 
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
+import 'package:fetu/features/connection/models/protection_template.dart';
 import 'package:fetu/features/connection/widgets/connection_status_view.dart';
+import 'package:fetu/features/connection/widgets/dashboard_template_bar.dart';
 import 'package:fetu/features/connection/widgets/home_header_geometry.dart';
 import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -158,4 +160,115 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+      'во время переключения сервера нет «Отмена» и текста про проверку',
+      (tester) async {
+    const switching = ConnectionStatusView(
+      state: vpn.ConnectionState.connecting,
+      error: null,
+      switching: true,
+      duration: 0,
+      download: 0,
+      upload: 0,
+      ping: null,
+    );
+    await tester.pumpWidget(_host(switching, onCancel: () {}));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Переключаем сервер'), findsOneWidget);
+    expect(cancel, findsNothing);
+    expect(
+      find.textContaining('Защита не прерывается'),
+      findsNothing,
+    );
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'подсказка и «Отмена» не перекрываются верхним бейджем и полосой шаблонов',
+      (tester) async {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 1.0), (320.0, 1.5)]) {
+      tester.view.physicalSize = Size(width, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                ),
+                child: Builder(
+                  builder: (context) {
+                    final geo = HomeHeaderGeometry.of(
+                      context,
+                      showsError: false,
+                      showsTemplates: true,
+                      width: width,
+                    );
+                    return SizedBox(
+                      width: width,
+                      height: geo.expanded,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: StatusDashboardCard(
+                          view: _connecting,
+                          onCancelConnecting: () {},
+                          activeTemplate: ProtectionTemplate.maximum,
+                          onSelectTemplate: (_) {},
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final badgeRect = tester.getRect(find.text('Подключаемся…'));
+      final hintRect = tester.getRect(
+        find.text('Обычно пара секунд. Другой сервер можно выбрать сразу.'),
+      );
+      final cancelRect = tester.getRect(cancel);
+      final barRect = tester.getRect(find.byType(DashboardTemplateBar));
+
+      expect(
+        badgeRect.bottom,
+        lessThanOrEqualTo(hintRect.top),
+        reason: 'w=$width s=$scale',
+      );
+      expect(
+        badgeRect.bottom,
+        lessThanOrEqualTo(cancelRect.top),
+        reason: 'w=$width s=$scale',
+      );
+      expect(
+        hintRect.bottom,
+        lessThanOrEqualTo(barRect.top),
+        reason: 'w=$width s=$scale',
+      );
+      expect(
+        cancelRect.bottom,
+        lessThanOrEqualTo(barRect.top),
+        reason: 'w=$width s=$scale',
+      );
+      if (scale <= 1.2 && width >= 312) {
+        expect(hintRect.right, lessThanOrEqualTo(cancelRect.left));
+      }
+      expect(tester.takeException(), isNull, reason: 'w=$width s=$scale');
+    }
+  });
 }

@@ -201,7 +201,10 @@ class ConnectionStatusPanel extends StatelessWidget {
         onUnlockKillSwitch: offer.unlockKillSwitch
             ? () => unawaited(connection.disconnectFromUser())
             : null,
-        onCancelConnecting: view.tone == StatusTone.progress &&
+        // Во время live-переключения сервера «Отмена» не показывается:
+        // она вызвала бы disconnect и оборвала текущий защищённый туннель.
+        onCancelConnecting: !view.switching &&
+                view.tone == StatusTone.progress &&
                 (view.state == vpn.ConnectionState.connecting || view.preparing)
             ? () => unawaited(connection.cancelConnecting())
             : null,
