@@ -1,3 +1,4 @@
 # Shell-скрипты обязаны оставаться LF: CRLF ломает bash при сборке на macOS/Linux
 # (core.autocrlf=true иначе переписывает их при checkout).
 *.sh -text
+*.patch -text

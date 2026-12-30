@@ -117,7 +117,7 @@ void main() {
     );
 
     test(
-      'Android bypass: package_name + process_name проходят sing-box check',
+      'Android: модульный конфиг без bypass-правил проходит sing-box check',
       () async {
         final previous = SingBoxModuleBuilder.isAndroidOverrideForTesting;
         SingBoxModuleBuilder.isAndroidOverrideForTesting = true;
@@ -142,7 +142,7 @@ void main() {
             );
             await _checkRawConfig(
               corePath!,
-              '${protocol.name}-android-bypass',
+              '${protocol.name}-android-no-bypass',
               config,
             );
           }

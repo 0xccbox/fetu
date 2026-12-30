@@ -125,6 +125,34 @@ function Resolve-AndroidClang {
 $olcRtcSrc = Prepare-Source -Name 'olcrtc' -Repo $OlcRtcRepo -Commit $OlcRtcCommit -EnvVar 'OLCRTC_SRC'
 $stormDnsSrc = Prepare-Source -Name 'stormdns' -Repo $StormDnsRepo -Commit $StormDnsCommit -EnvVar 'STORMDNS_SRC'
 
+# Android modules ship with a small fwmarkd socket-protection patch. It is
+# applied to an isolated copy of the pinned sources so the cache checkout
+# stays pristine and a patch that no longer applies fails the build loudly
+# instead of producing an unprotected module.
+function Stage-AndroidModule {
+    param([string]$Name, [string]$Source)
+    $patch = Join-Path $ProjectRoot "tools/module_patches/$Name/android-protect.patch"
+    if (-not (Test-Path -LiteralPath $patch)) {
+        throw "Android module patch is missing: $patch"
+    }
+    $stageRoot = Join-Path $OutDir '.stage'
+    New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
+    $stage = Join-Path $stageRoot $Name
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    Copy-Item -LiteralPath $Source -Destination $stage -Recurse
+    $stageGit = Join-Path $stage '.git'
+    if (Test-Path -LiteralPath $stageGit) { Remove-Item -LiteralPath $stageGit -Recurse -Force }
+    Invoke-Git -Arguments @('-C', $stage, 'init', '-q') -Quiet
+    & git -C $stage apply --whitespace=nowarn $patch
+    if ($LASTEXITCODE -ne 0) {
+        throw "Android protection patch does not apply to $Name ($patch). Refresh tools/module_patches/$Name for the pinned commit."
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $stage 'internal/protect/android_fwmark.go'))) {
+        throw "Android protection patch produced no fwmarkd source for $Name."
+    }
+    return $stage
+}
+
 $script:Cgo = '0'
 $script:Cc = ''
 $script:Cxx = ''
@@ -146,6 +174,8 @@ if ($Os -eq 'android') {
 }
 
 if ($Os -eq 'android') {
+    $olcRtcSrc = Stage-AndroidModule -Name 'olcrtc' -Source $olcRtcSrc
+    $stormDnsSrc = Stage-AndroidModule -Name 'stormdns' -Source $stormDnsSrc
     $olcRtcName = 'libolcrtc.so'
     $stormDnsName = 'libstormdns.so'
 } elseif ($Os -eq 'windows') {
@@ -187,8 +217,16 @@ function Build-Module {
 $olcRtcLdFlags = '-s -w'
 if ($Os -eq 'android') { $olcRtcLdFlags += ' -checklinkname=0' }
 
-Build-Module -Name 'OlcRTC' -Source $olcRtcSrc -Package './cmd/olcrtc' -OutputPath (Join-Path $OutDir $olcRtcName) -LdFlags $olcRtcLdFlags
-Build-Module -Name 'StormDNS' -Source $stormDnsSrc -Package './cmd/client' -OutputPath (Join-Path $OutDir $stormDnsName) -LdFlags '-s -w'
+try {
+    Build-Module -Name 'OlcRTC' -Source $olcRtcSrc -Package './cmd/olcrtc' -OutputPath (Join-Path $OutDir $olcRtcName) -LdFlags $olcRtcLdFlags
+    Build-Module -Name 'StormDNS' -Source $stormDnsSrc -Package './cmd/client' -OutputPath (Join-Path $OutDir $stormDnsName) -LdFlags '-s -w'
+} finally {
+    # The Android staging copies carry patched sources; never leave them in the output directory.
+    if ($Os -eq 'android') {
+        $stageDir = Join-Path $OutDir '.stage'
+        if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force }
+    }
+}
 
 Write-Host "Transport modules ready in ${OutDir}:"
 Get-Item -LiteralPath (Join-Path $OutDir $olcRtcName), (Join-Path $OutDir $stormDnsName) |

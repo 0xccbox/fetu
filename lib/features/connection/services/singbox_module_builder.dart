@@ -20,7 +20,6 @@ abstract final class SingBoxModuleBuilder {
   const SingBoxModuleBuilder._();
 
   static const List<String> _defaultDns = ['1.1.1.1', '8.8.8.8', '9.9.9.9'];
-  static const List<String> _androidPackageNames = ['com.fetu.app'];
 
   /// Подмена платформы в тестах правил обхода TUN.
   @visibleForTesting
@@ -99,16 +98,19 @@ abstract final class SingBoxModuleBuilder {
 
   /// Правила `route.rules`, пускающие upstream модулей мимо TUN.
   ///
-  /// Обход получает только процесс запущенного sidecar: на desktop это
-  /// `process_name`, на Android — одновременно `package_name` приложения и
-  /// `process_name` извлечённого `lib<module>.so`. Без второго условия правило
-  /// открывало бы прямую дорогу собственным запросам Fetu с тем же пакетом.
+  /// Обход получает только процесс запущенного sidecar (на desktop —
+  /// `process_name`). На Android правил нет: ядро не получает путь процесса
+  /// модуля, поэтому `process_name` там не срабатывает, и модуль сам просит
+  /// систему защитить свои сокеты от VPN (как `VpnService.protect(fd)`).
+  /// Правило только по `package_name` открыло бы прямую дорогу собственным
+  /// запросам Fetu, поэтому на Android оно не создаётся.
   static List<Map<String, dynamic>> buildRouteBypassRules({
     ServerNode? exitNode,
     ServerNode? relayNode,
     Map<String, List<String>> dnsServersByModule = const {},
   }) {
     final isAndroid = isAndroidOverrideForTesting ?? Platform.isAndroid;
+    if (isAndroid) return const <Map<String, dynamic>>[];
     final dnsByModule = <String, List<String>>{};
     final domainsByModule = <String, Set<String>>{};
     for (final node in [exitNode, relayNode]) {
@@ -128,11 +130,11 @@ abstract final class SingBoxModuleBuilder {
       final moduleId = entry.key;
       final cidrs = _cidrs(entry.value);
       if (cidrs.isNotEmpty) {
-        rules.add(_bypassRule(moduleId, isAndroid, 'ip_cidr', cidrs));
+        rules.add(_bypassRule(moduleId, 'ip_cidr', cidrs));
       }
       final domains = domainsByModule[moduleId]?.toList()?..sort();
       if (domains != null && domains.isNotEmpty) {
-        rules.add(_bypassRule(moduleId, isAndroid, 'domain_suffix', domains));
+        rules.add(_bypassRule(moduleId, 'domain_suffix', domains));
       }
     }
     return rules;
@@ -140,22 +142,16 @@ abstract final class SingBoxModuleBuilder {
 
   static Map<String, dynamic> _bypassRule(
     String moduleId,
-    bool isAndroid,
     String destinationField,
     List<String> destinations,
   ) =>
       {
-        if (isAndroid) 'package_name': _androidPackageNames,
-        'process_name': _processNames(moduleId, isAndroid: isAndroid),
+        'process_name': _processNames(moduleId),
         destinationField: destinations,
         'outbound': 'direct',
       };
 
-  static List<String> _processNames(
-    String moduleId, {
-    required bool isAndroid,
-  }) {
-    if (isAndroid) return ['lib$moduleId.so'];
+  static List<String> _processNames(String moduleId) {
     if (moduleId == 'stormdns') {
       return const ['stormdns', 'stormdns.exe', 'StormDNS'];
     }

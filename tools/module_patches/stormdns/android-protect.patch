@@ -1,0 +1,370 @@
+diff --git a/internal/client/async_runtime.go b/internal/client/async_runtime.go
+index 45178f9..c1b8f07 100644
+--- a/internal/client/async_runtime.go
++++ b/internal/client/async_runtime.go
+@@ -20,6 +20,7 @@ import (
+ 	"stormdns-go/internal/client/handlers"
+ 	DnsParser "stormdns-go/internal/dnsparser"
+ 	fragmentStore "stormdns-go/internal/fragmentstore"
++	"stormdns-go/internal/protect"
+ )
+ 
+ const clientRXDropLogInterval = 2 * time.Second
+@@ -250,8 +251,19 @@ func (c *Client) StartAsyncRuntime(parentCtx context.Context) error {
+ 
+ 	// 3. Open dedicated UDP sockets for each RX/TX worker.
+ 	conns := make([]*net.UDPConn, 0, c.tunnelRX_TX_Workers)
++	// ai-generated: protected listeners so tunnel packets bypass TUN on Android.
++	listenConfig := net.ListenConfig{Control: protect.Control}
+ 	for i := 0; i < c.tunnelRX_TX_Workers; i++ {
+-		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
++		packetConn, err := listenConfig.ListenPacket(runtimeCtx, "udp", ":0")
++		var conn *net.UDPConn
++		if err == nil {
++			var ok bool
++			conn, ok = packetConn.(*net.UDPConn)
++			if !ok {
++				_ = packetConn.Close()
++				err = errors.New("async runtime: unexpected packet conn type")
++			}
++		}
+ 		if err != nil {
+ 			for _, opened := range conns {
+ 				_ = opened.Close()
+diff --git a/internal/client/tunnel_runtime.go b/internal/client/tunnel_runtime.go
+index 379b20c..963f7c2 100644
+--- a/internal/client/tunnel_runtime.go
++++ b/internal/client/tunnel_runtime.go
+@@ -1,4 +1,4 @@
+-﻿// ==============================================================================
++// ==============================================================================
+ // StormDNS
+ // Author: nullroute1970
+ // Github: https://github.com/nullroute1970/StormDNS
+@@ -17,6 +17,7 @@ import (
+ 	"net"
+ 	"time"
+ 
++	"stormdns-go/internal/protect"
+ 	"stormdns-go/internal/dnsparser"
+ 	VpnProto "stormdns-go/internal/vpnproto"
+ )
+@@ -241,7 +242,18 @@ func dialUDPResolver(resolverLabel string) (*net.UDPConn, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return net.DialUDP("udp", nil, addr)
++	// ai-generated: protected dialer so resolver traffic bypasses TUN on Android.
++	dialer := net.Dialer{Control: protect.Control}
++	conn, err := dialer.Dial("udp", addr.String())
++	if err != nil {
++		return nil, err
++	}
++	udpConn, ok := conn.(*net.UDPConn)
++	if !ok {
++		_ = conn.Close()
++		return nil, errors.New("dialUDPResolver: unexpected conn type")
++	}
++	return udpConn, nil
+ }
+ 
+ // normalizeTimeout ensures the timeout is positive, falling back to a default if necessary.
+diff --git a/internal/protect/android_fwmark.go b/internal/protect/android_fwmark.go
+new file mode 100644
+index 0000000..28f20e3
+--- /dev/null
++++ b/internal/protect/android_fwmark.go
+@@ -0,0 +1,168 @@
++//go:build android
++
++package protect
++
++import (
++	"errors"
++	"fmt"
++	"sync"
++	"syscall"
++	"time"
++
++	"golang.org/x/sys/unix"
++)
++
++// ai-generated: the whole file (Android socket protection through fwmarkd).
++//
++// On Android StormDNS runs as a separate process with the same UID as the app
++// that owns the VPN. netd allows that UID to call protect() once the VPN is
++// prepared, and the mark lives on the socket itself, so this is the same
++// mechanism as VpnService.protect(fd). A protected socket leaves over the
++// underlying network instead of tun0 and the module's own resolver traffic
++// does not loop back into the tunnel that depends on it.
++
++const (
++	fwmarkdSocketPath    = "/dev/socket/fwmarkd"
++	protectRetryWindow   = 2 * time.Minute
++	protectRetryPeriod   = 250 * time.Millisecond
++	protectIOTimeout     = 3 * time.Second
++	maxPendingProtectFds = 512
++)
++
++func protectSocket(network string, c syscall.RawConn) error {
++	var err error
++	controlErr := c.Control(func(fd uintptr) {
++		if !androidProtect(int(fd)) {
++			err = fmt.Errorf("protect %s socket: fwmarkd rejected fd", network)
++		}
++	})
++	if controlErr != nil {
++		return fmt.Errorf("protect %s socket: %w", network, controlErr)
++	}
++	return err
++}
++
++// androidProtect asks netd to protect fd.
++//
++// EPERM is expected while the app has not been prepared as the VPN owner yet:
++// on a cold connect the sidecar starts before the VPN consent is granted and
++// there is no tunnel to escape from. netd sets the owner UID's protect right
++// before the interface is established, so once Fetu is the active VPN the
++// request succeeds; the socket is retried in the background for that case.
++// Any other error is a real failure and fails the dial instead of silently
++// letting the module's traffic back into its own tunnel.
++func androidProtect(fd int) bool {
++	err := requestProtectFromVpn(fd)
++	if err == nil {
++		return true
++	}
++	if errors.Is(err, unix.EPERM) {
++		scheduleProtectRetry(fd)
++		return true
++	}
++	return false
++}
++
++func requestProtectFromVpn(fd int) error {
++	sock, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
++	if err != nil {
++		return err
++	}
++	defer unix.Close(sock)
++	if err := unix.Connect(sock, &unix.SockaddrUnix{Name: fwmarkdSocketPath}); err != nil {
++		return err
++	}
++	timeout := unix.NsecToTimeval(int64(protectIOTimeout))
++	if err := unix.SetsockoptTimeval(sock, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &timeout); err != nil {
++		return err
++	}
++	command := encodeProtectFromVpnCommand()
++	if err := unix.Sendmsg(sock, command[:], unix.UnixRights(fd), nil, 0); err != nil {
++		return err
++	}
++	reply := make([]byte, fwmarkReplySize)
++	n := 0
++	for n < len(reply) {
++		read, err := unix.Read(sock, reply[n:])
++		if errors.Is(err, unix.EINTR) {
++			continue
++		}
++		if err != nil {
++			return err
++		}
++		if read == 0 {
++			break
++		}
++		n += read
++	}
++	return decodeFwmarkReply(reply[:n])
++}
++
++var (
++	pendingMu    sync.Mutex
++	pendingFds   = make(map[int]time.Time)
++	retryRunning bool
++)
++
++// scheduleProtectRetry keeps a duplicate of fd and retries the protection
++// until the VPN permission appears or protectRetryWindow runs out.
++func scheduleProtectRetry(fd int) {
++	dup, err := unix.Dup(fd)
++	if err != nil {
++		return
++	}
++	unix.CloseOnExec(dup)
++	pendingMu.Lock()
++	if len(pendingFds) >= maxPendingProtectFds {
++		pendingMu.Unlock()
++		_ = unix.Close(dup)
++		return
++	}
++	pendingFds[dup] = time.Now().Add(protectRetryWindow)
++	if !retryRunning {
++		retryRunning = true
++		go protectRetryLoop()
++	}
++	pendingMu.Unlock()
++}
++
++type pendingProtect struct {
++	fd       int
++	deadline time.Time
++}
++
++func protectRetryLoop() {
++	for {
++		time.Sleep(protectRetryPeriod)
++		pendingMu.Lock()
++		if len(pendingFds) == 0 {
++			retryRunning = false
++			pendingMu.Unlock()
++			return
++		}
++		batch := make([]pendingProtect, 0, len(pendingFds))
++		for fd, deadline := range pendingFds {
++			batch = append(batch, pendingProtect{fd: fd, deadline: deadline})
++		}
++		pendingMu.Unlock()
++
++		now := time.Now()
++		done := make([]int, 0, len(batch))
++		for _, item := range batch {
++			if now.After(item.deadline) || requestProtectFromVpn(item.fd) == nil {
++				done = append(done, item.fd)
++			}
++		}
++		if len(done) == 0 {
++			continue
++		}
++		pendingMu.Lock()
++		for _, fd := range done {
++			if _, ok := pendingFds[fd]; ok {
++				_ = unix.Close(fd)
++				delete(pendingFds, fd)
++			}
++		}
++		pendingMu.Unlock()
++	}
++}
+diff --git a/internal/protect/control.go b/internal/protect/control.go
+new file mode 100644
+index 0000000..7c82439
+--- /dev/null
++++ b/internal/protect/control.go
+@@ -0,0 +1,10 @@
++package protect
++
++import "syscall"
++
++// Control is a net.Dialer/net.ListenConfig hook. On Android it protects the
++// socket from VPN routing using the same mechanism as VpnService.protect(fd).
++// On other platforms it is a no-op.
++func Control(network, address string, c syscall.RawConn) error {
++	return protectSocket(network, c)
++}
+diff --git a/internal/protect/control_other.go b/internal/protect/control_other.go
+new file mode 100644
+index 0000000..541854e
+--- /dev/null
++++ b/internal/protect/control_other.go
+@@ -0,0 +1,9 @@
++//go:build !android
++
++package protect
++
++import "syscall"
++
++func protectSocket(_ string, _ syscall.RawConn) error {
++	return nil
++}
+diff --git a/internal/protect/fwmarkd.go b/internal/protect/fwmarkd.go
+new file mode 100644
+index 0000000..f7131f4
+--- /dev/null
++++ b/internal/protect/fwmarkd.go
+@@ -0,0 +1,43 @@
++package protect
++
++import (
++	"encoding/binary"
++	"fmt"
++	"syscall"
++)
++
++// Wire protocol of Android's fwmark server (/dev/socket/fwmarkd):
++// struct FwmarkCommand { enum CmdId cmdId; unsigned netId; uid_t uid;
++// uint32_t trafficCtrlInfo; } sent with the target socket in SCM_RIGHTS,
++// answered by one int32 error code (0 or negative errno).
++
++const (
++	fwmarkCommandSize = 16
++	fwmarkReplySize   = 4
++	// fwmarkCmdProtectFromVpn is FwmarkCommand::PROTECT_FROM_VPN.
++	fwmarkCmdProtectFromVpn = 3
++)
++
++// encodeProtectFromVpnCommand builds the fwmarkd request that marks a socket
++// protectedFromVpn. Android ABIs supported by the module are little-endian.
++func encodeProtectFromVpnCommand() [fwmarkCommandSize]byte {
++	var command [fwmarkCommandSize]byte
++	binary.LittleEndian.PutUint32(command[0:4], fwmarkCmdProtectFromVpn)
++	return command
++}
++
++// decodeFwmarkReply returns nil for a zero error code and the server errno
++// otherwise.
++func decodeFwmarkReply(reply []byte) error {
++	if len(reply) != fwmarkReplySize {
++		return fmt.Errorf("protect: short reply from fwmarkd (%d bytes)", len(reply))
++	}
++	code := int32(binary.LittleEndian.Uint32(reply))
++	if code == 0 {
++		return nil
++	}
++	if code > 0 {
++		return fmt.Errorf("protect: unexpected fwmarkd reply %d", code)
++	}
++	return syscall.Errno(-int(code))
++}
+diff --git a/internal/protect/fwmarkd_test.go b/internal/protect/fwmarkd_test.go
+new file mode 100644
+index 0000000..64e1ce3
+--- /dev/null
++++ b/internal/protect/fwmarkd_test.go
+@@ -0,0 +1,38 @@
++package protect
++
++import (
++	"encoding/binary"
++	"testing"
++)
++
++func TestEncodeProtectFromVpnCommand(t *testing.T) {
++	command := encodeProtectFromVpnCommand()
++	if len(command) != 16 {
++		t.Fatalf("command size = %d, want 16", len(command))
++	}
++	if got := binary.LittleEndian.Uint32(command[0:4]); got != 3 {
++		t.Fatalf("cmdId = %d, want PROTECT_FROM_VPN (3)", got)
++	}
++	for i := 4; i < len(command); i++ {
++		if command[i] != 0 {
++			t.Fatalf("command byte %d = %d, want 0", i, command[i])
++		}
++	}
++}
++
++func TestDecodeFwmarkReply(t *testing.T) {
++	if err := decodeFwmarkReply([]byte{0, 0, 0, 0}); err != nil {
++		t.Fatalf("zero reply: %v", err)
++	}
++	eperm := make([]byte, 4)
++	binary.LittleEndian.PutUint32(eperm, 1) // -EPERM
++	if err := decodeFwmarkReply(eperm); err == nil {
++		t.Fatal("negative reply must be an error")
++	}
++	if err := decodeFwmarkReply(nil); err == nil {
++		t.Fatal("empty reply must be an error")
++	}
++	if err := decodeFwmarkReply([]byte{0, 0, 0, 0, 0}); err == nil {
++		t.Fatal("long reply must be an error")
++	}
++}
+

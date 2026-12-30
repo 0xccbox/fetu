@@ -153,6 +153,35 @@ resolve_android_clang() {
 OLCRTC_SRC="$(prepare_source olcrtc "$OLCRTC_REPO" "$OLCRTC_COMMIT" OLCRTC_SRC)"
 STORMDNS_SRC="$(prepare_source stormdns "$STORMDNS_REPO" "$STORMDNS_COMMIT" STORMDNS_SRC)"
 
+# Android modules ship with a small fwmarkd socket-protection patch. It is
+# applied to an isolated copy of the pinned sources so the cache checkout
+# stays pristine and a patch that no longer applies fails the build loudly
+# instead of producing an unprotected module.
+stage_android_module() {
+  local name="$1" source="$2"
+  local patch="$REPO_ROOT/tools/module_patches/$name/android-protect.patch"
+  if [ ! -f "$patch" ]; then
+    echo "Android module patch is missing: $patch" >&2
+    exit 1
+  fi
+  local stage="$OUT/.stage/$name"
+  rm -rf "$stage"
+  mkdir -p "$(dirname "$stage")"
+  cp -R "$source" "$stage"
+  rm -rf "$stage/.git"
+  git -C "$stage" init -q
+  if ! git -C "$stage" apply --whitespace=nowarn "$patch"; then
+    echo "Android protection patch does not apply to $name ($patch)." >&2
+    echo "Refresh tools/module_patches/$name for the pinned commit." >&2
+    exit 1
+  fi
+  if [ ! -f "$stage/internal/protect/android_fwmark.go" ]; then
+    echo "Android protection patch produced no fwmarkd source for $name." >&2
+    exit 1
+  fi
+  printf '%s\n' "$stage"
+}
+
 CGO_ENABLED_VALUE=0
 CC_VALUE=""
 CXX_VALUE=""
@@ -178,6 +207,11 @@ if [ "$OS" = "android" ]; then
 fi
 
 if [ "$OS" = "android" ]; then
+  OLCRTC_SRC="$(stage_android_module olcrtc "$OLCRTC_SRC")"
+  STORMDNS_SRC="$(stage_android_module stormdns "$STORMDNS_SRC")"
+  # Patched staging sources must not stay in the output directory or on failure.
+  STAGE_DIR="$OUT/.stage"
+  trap 'rm -rf "$STAGE_DIR"' EXIT
   OLCRTC_NAME="libolcrtc.so"
   STORMDNS_NAME="libstormdns.so"
 elif [ "$OS" = "windows" ]; then
