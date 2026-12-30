@@ -58,7 +58,10 @@ class HomeSmartSelection {
     try {
       best = await servers.selectSmartServerWithContext(
         subscription: source,
-        forceRefresh: connection.state.isActive,
+        // Не сбрасываем 5-минутный кэш замеров и API при переключении в той же
+        // сети: сбойные узлы всё равно исключает cooldown, а смена сети
+        // сбрасывает кэш в `handleNetworkHandover`.
+        forceRefresh: false,
         currentServerId: connection.currentNode?.id,
         currentProtocol: connection.currentNode?.protocol,
         currentRelayId: connection.currentRelayNode?.id,

@@ -91,16 +91,38 @@ class TunnelConnectivityVerifier {
 
   /// Выполняет серию попыток; [attempt] останавливает цикл и отменяет запросы.
   ///
+  /// [timeout], [attempts] и [retryDelay] позволяют ускорить проверку при
+  /// live-переключении без создания второго верификатора. Не затягивают
+  /// ожидание дольше заданных при создании лимитов.
+  ///
   /// Returns: true, если хотя бы один зонд прошёл успешно.
-  Future<bool> verify({ProbeAttempt? attempt}) async {
-    for (var i = 0; i < _attempts; i++) {
+  Future<bool> verify({
+    ProbeAttempt? attempt,
+    Duration? timeout,
+    int? attempts,
+    Duration? retryDelay,
+  }) async {
+    final effectiveTimeout =
+        timeout != null && timeout > Duration.zero && timeout < _timeout
+            ? timeout
+            : _timeout;
+    final requestedAttempts =
+        attempts != null && attempts > 0 && attempts < _attempts
+            ? attempts
+            : _attempts;
+    final effectiveAttempts = requestedAttempts < 1 ? 1 : requestedAttempts;
+    final effectiveRetryDelay =
+        retryDelay != null && !retryDelay.isNegative && retryDelay < _retryDelay
+            ? retryDelay
+            : _retryDelay;
+    for (var i = 0; i < effectiveAttempts; i++) {
       if (attempt?.isCancelled == true) return false;
       if (i > 0) {
-        await Future<void>.delayed(_retryDelay);
+        await Future<void>.delayed(effectiveRetryDelay);
         if (attempt?.isCancelled == true) return false;
       }
       try {
-        final ok = await _runProbe(_timeout, attempt);
+        final ok = await _runProbe(effectiveTimeout, attempt);
         if (ok) return true;
       } catch (_) {
         // Зонд упал — считаем попытку неуспешной и продолжаем.

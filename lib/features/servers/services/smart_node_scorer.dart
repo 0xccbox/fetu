@@ -85,6 +85,9 @@ class SmartNodeScorer {
   final NetworkProfileMemory _networkMemory;
   final SmartSelectApiClient _apiClient;
 
+  /// Сбрасывает кэш рекомендаций API провайдера (при смене физической сети).
+  void clearApiCache() => _apiClient.clearCache();
+
   /// Рассчитывает [ServerInfo] и [NodeHealthScore] для каждого узла подписки.
   /// [shouldContinue] позволяет отбросить замер после смены подписки.
   Future<List<ServerInfo>> scoreNodes(

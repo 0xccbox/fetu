@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/modules/tunnel_startup_recovery.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -11,6 +13,7 @@ import 'package:fetu/features/connection/services/tunnel_live_switcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -406,6 +409,92 @@ void main() {
       expect(failingRollback.reloadAttempts, 2);
       expect(service.currentState, ConnectionState.error);
       expect(service.isKillSwitchActive, isTrue);
+      expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+    });
+
+    test('switchNode не ждёт медленный networkHintResolver перед reloadConfig',
+        () async {
+      final hintGate = Completer<NetworkHintRule?>();
+      var resolveCalls = 0;
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        networkHintResolver: () async {
+          resolveCalls++;
+          // Первый connect проходит сразу; отложенный hint после switchNode
+          // удерживаем до disconnect, чтобы проверить защиту от гонки.
+          if (resolveCalls == 2) return hintGate.future;
+          return null;
+        },
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async => true,
+          attempts: 1,
+          retryDelay: Duration.zero,
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      addTearDown(() {
+        if (!hintGate.isCompleted) hintGate.complete(null);
+        service.dispose();
+      });
+
+      await service.connect(hy2, fallbackNodes: const [hy2]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.currentState, ConnectionState.connected);
+
+      await service.switchNode(
+        vless,
+        fallbackNodes: const [vless],
+      ).timeout(const Duration(seconds: 2));
+      expect(channel.reloadCalls, 1);
+      expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+
+      // Завершаем фоновую подсказку уже после отключения: она не должна
+      // примениться к новой сессии (у `hy2` порт 443).
+      await service.disconnect();
+      hintGate.complete(const NetworkHintRule(recommendedPort: 8443));
+      await Future<void>.delayed(Duration.zero);
+      await service.connect(vless, fallbackNodes: const [vless]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.canaryTcpPort, 443);
+    });
+
+    test('switchNode использует быструю двукратную проверку трафика и откат',
+        () async {
+      final timeouts = <Duration>[];
+      var verifyCalls = 0;
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (timeout) async {
+            verifyCalls++;
+            timeouts.add(timeout);
+            // Первый connect проходит, switch проваливает обе короткие попытки.
+            return verifyCalls == 1;
+          },
+          timeout: const Duration(seconds: 4),
+          attempts: 2,
+          retryDelay: const Duration(milliseconds: 750),
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      addTearDown(service.dispose);
+
+      await service.connect(hy2, fallbackNodes: const [hy2]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.currentState, ConnectionState.connected);
+      expect(verifyCalls, 1);
+      expect(timeouts.first, const Duration(seconds: 4));
+
+      await expectLater(
+        service.switchNode(vless, fallbackNodes: const [vless]),
+        throwsA(isA<StateError>()),
+      );
+      expect(verifyCalls, 3);
+      expect(timeouts[1], DiagnosticsConstants.liveSwitchVerifyTimeout);
+      expect(timeouts[2], DiagnosticsConstants.liveSwitchVerifyTimeout);
+      expect(channel.reloadCalls, 2);
       expect(service.currentNode?.protocol, ProtocolType.hysteria2);
     });
   });

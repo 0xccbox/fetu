@@ -178,4 +178,50 @@ void main() {
     expect(parsed.reasonText, 'lowest_load');
     expect(parsed.ttl, const Duration(seconds: 60));
   });
+
+  test('кэш разделяется по currentServerId и очищается через clearCache',
+      () async {
+    var calls = 0;
+    final client = SmartSelectApiClient(
+      handler: (req) async {
+        calls++;
+        return SmartSelectApiResponse(
+          serverId: req.currentServerId == 'de-1' ? 'fr-1' : 'de-1',
+          ttl: const Duration(minutes: 5),
+        );
+      },
+    );
+
+    const reqA = SmartSelectApiRequest(
+      url: 'https://api.example/smart',
+      candidates: [
+        SmartSelectCandidate(id: 'de-1', host: 'de.example.com'),
+        SmartSelectCandidate(id: 'fr-1', host: 'fr.example.com'),
+      ],
+      networkKind: 'wifi',
+      currentServerId: 'de-1',
+      appVersion: 'test',
+    );
+    const reqB = SmartSelectApiRequest(
+      url: 'https://api.example/smart',
+      candidates: [
+        SmartSelectCandidate(id: 'de-1', host: 'de.example.com'),
+        SmartSelectCandidate(id: 'fr-1', host: 'fr.example.com'),
+      ],
+      networkKind: 'wifi',
+      currentServerId: 'fr-1',
+      appVersion: 'test',
+    );
+
+    expect((await client.select(reqA))?.serverId, 'fr-1');
+    expect((await client.select(reqB))?.serverId, 'de-1');
+    expect(calls, 2);
+
+    await client.select(reqA);
+    expect(calls, 2);
+
+    client.clearCache();
+    await client.select(reqA);
+    expect(calls, 3);
+  });
 }

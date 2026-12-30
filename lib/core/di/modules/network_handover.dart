@@ -13,10 +13,13 @@ import 'package:fetu/features/servers/controllers/network_roaming_controller.dar
 import 'package:fetu/features/servers/models/network_kind.dart';
 import 'package:fetu/features/servers/models/network_profile.dart';
 import 'package:fetu/features/servers/models/network_snapshot.dart';
+import 'package:fetu/features/servers/services/ping_service.dart';
+import 'package:fetu/features/servers/services/smart_node_scorer.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 
 Future<void>? _handoverInFlight;
+String? _lastClearedFingerprint;
 
 /// Реакция на смену сети (Wi-Fi ↔ сотовая): подсказка провайдера, MTU,
 /// интервал замеров и при необходимости живое переключение канала.
@@ -64,6 +67,15 @@ Future<void> _runHandover(
 }) async {
   if (sl.isRegistered<ProvidersController>()) {
     unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
+  }
+  if (_lastClearedFingerprint != snapshot.fingerprint) {
+    _lastClearedFingerprint = snapshot.fingerprint;
+    if (sl.isRegistered<PingService>()) {
+      sl<PingService>().clearCache();
+    }
+    if (sl.isRegistered<SmartNodeScorer>()) {
+      sl<SmartNodeScorer>().clearApiCache();
+    }
   }
   if (sl.isRegistered<NetworkRoamingController>()) {
     unawaited(sl<NetworkRoamingController>().updateSnapshot(snapshot));

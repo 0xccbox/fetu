@@ -79,6 +79,19 @@ abstract final class DiagnosticsConstants {
   static const Duration failoverSwitchProbeRetryDelay =
       Duration(milliseconds: 300);
 
+  /// Таймаут зонда при ручном live-переключении сервера/протокола.
+  ///
+  /// Короче холодного старта (4 с), но с двумя короткими попытками, чтобы
+  /// недолгое прогревание QUIC/TLS/DNS не вызывало ложный откат.
+  static const Duration liveSwitchVerifyTimeout = Duration(milliseconds: 2500);
+
+  /// Число попыток проверки трафика при ручном live-переключении.
+  static const int liveSwitchVerifyAttempts = 2;
+
+  /// Пауза между попытками проверки при ручном live-переключении.
+  static const Duration liveSwitchVerifyRetryDelay =
+      Duration(milliseconds: 300);
+
   /// Максимальное число строк в отчёте для UI-отображения.
   static const int reportMaxLines = 64;
 

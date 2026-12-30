@@ -458,16 +458,15 @@ class VpnConnectionService {
     bool isSmart = false,
     String? smartReason,
   }) =>
-      _operations.run(() async {
-        await _refreshNetworkHint();
-        return _switchCoordinator.switchNode(
+      _operations.run(
+        () => _switchNodeWithDeferredHint(
           node,
           fallbackNodes: fallbackNodes,
           relayCandidates: relayCandidates,
           isSmart: isSmart,
           smartReason: smartReason,
-        );
-      });
+        ),
+      );
 
   Future<void> shutdownForQuit(Duration timeout) =>
       _platformBridge.shutdownForQuit(

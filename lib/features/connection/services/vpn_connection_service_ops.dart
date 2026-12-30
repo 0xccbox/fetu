@@ -159,11 +159,44 @@ extension VpnConnectionServiceOps on VpnConnectionService {
     }
   }
 
+  /// Переключает узел сразу, а сетевую подсказку обновляет только после
+  /// завершения операции и только если туннель остался на этом же узле.
+  Future<void> _switchNodeWithDeferredHint(
+    ServerNode node, {
+    required List<ServerNode> fallbackNodes,
+    required List<ServerNode> relayCandidates,
+    required bool isSmart,
+    String? smartReason,
+  }) async {
+    await _switchCoordinator.switchNode(
+      node,
+      fallbackNodes: fallbackNodes,
+      relayCandidates: relayCandidates,
+      isSmart: isSmart,
+      smartReason: smartReason,
+    );
+    final appliedNode = _currentNode;
+    final generation = _connectGeneration;
+    if (_disposed || appliedNode == null || !_status.current.isActive) return;
+    unawaited(
+      refreshNetworkHintBounded(
+        shouldApply: () =>
+            !_disposed &&
+            _connectGeneration == generation &&
+            _status.current.isActive &&
+            identical(_currentNode, appliedNode),
+      ),
+    );
+  }
+
   /// Обновляет сетевую подсказку с жёстким лимитом времени старта.
   ///
   /// Таймаут оставляет прежнюю подсказку: сброс по таймауту обнулил бы и
-  /// уровень стелса, а ошибка резолвера его не трогает.
-  Future<void> refreshNetworkHintBounded() async {
+  /// уровень стелса, а ошибка резолвера его не трогает. [shouldApply]
+  /// запрещает фоновой проверке перетирать состояние после смены узла/сессии.
+  Future<void> refreshNetworkHintBounded({
+    bool Function()? shouldApply,
+  }) async {
     final resolver = _networkHintResolver;
     if (resolver == null) return;
     var timedOut = false;
@@ -180,7 +213,7 @@ extension VpnConnectionServiceOps on VpnConnectionService {
           return null;
         },
       );
-      if (!timedOut) setNetworkHint(hint);
+      if (!timedOut && (shouldApply?.call() ?? true)) setNetworkHint(hint);
     } catch (_) {}
   }
 

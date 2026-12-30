@@ -41,6 +41,9 @@ class SmartSelectApiClient {
   final Map<String, ({SmartSelectApiResponse response, DateTime expiresAt})>
       _cache = {};
 
+  /// Сбрасывает кэш рекомендаций (при смене физической сети).
+  void clearCache() => _cache.clear();
+
   /// Запрашивает рекомендацию провайдера.
   ///
   /// Внутри TTL кэша ответ возвращается без HTTP. POST-ответ имеет
@@ -50,7 +53,7 @@ class SmartSelectApiClient {
   Future<SmartSelectApiResponse?> select(SmartSelectApiRequest request) async {
     final blocked = [...request.blockedProtocols]..sort();
     final cacheKey =
-        '${request.url}|${request.networkKind}|${blocked.join(',')}';
+        '${request.url}|${request.networkKind}|${request.currentServerId ?? ''}|${blocked.join(',')}';
     if (!request.bypassCache) {
       final cached = _cache[cacheKey];
       if (cached != null && cached.expiresAt.isAfter(_clock())) {

@@ -369,7 +369,11 @@ class TunnelSwitchCoordinator {
     if (!wasRecovering && !result.reloaded) return;
     final ok = wasRecovering
         ? await _status.finishRecoveryIfNeeded(verifyTraffic: true)
-        : await _status.verifyActiveConnection();
+        : await _status.verifyActiveConnection(
+            timeout: DiagnosticsConstants.liveSwitchVerifyTimeout,
+            attempts: DiagnosticsConstants.liveSwitchVerifyAttempts,
+            retryDelay: DiagnosticsConstants.liveSwitchVerifyRetryDelay,
+          );
     if (_status.isDisposed) return;
     if (!ok) {
       throw StateError(DiagnosticsConstants.trafficVerificationFailedError);

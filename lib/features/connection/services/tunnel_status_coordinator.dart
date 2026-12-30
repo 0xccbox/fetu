@@ -36,10 +36,6 @@ typedef RulesFlushCallback = Future<void> Function();
 /// Владеет состоянием подключения и сопровождением активной сессии.
 class TunnelStatusCoordinator {
   /// Создаёт координатор.
-  ///
-  /// [connectivityVerifier] — зонд реального трафика до показа «Подключено»;
-  /// [sessionMemory] — персистентность сессии для рестарта приложения;
-  /// [snapshotProvider]/[sessionRestorer]/[onRulesFlush] — коллбэки сервиса.
   TunnelStatusCoordinator({
     TunnelConnectivityVerifier? connectivityVerifier,
     TunnelSessionMemory? sessionMemory,
@@ -401,15 +397,20 @@ class TunnelStatusCoordinator {
     _onTunnelConnected();
   }
 
-  /// Проверяет прохождение трафика сразу после live-переключения протокола/релея.
-  ///
-  /// В отличие от [finishRecoveryIfNeeded] срабатывает и тогда, когда до
-  /// переключения туннель уже был в состоянии `connected` (живой failover).
-  Future<bool> verifyActiveConnection() async {
+  /// Проверяет трафик сразу после live-переключения протокола или релея.
+  Future<bool> verifyActiveConnection({
+    Duration? timeout,
+    int? attempts,
+    Duration? retryDelay,
+  }) async {
     final verifier = _connectivityVerifier;
     if (verifier == null) return true;
     final gen = _verificationGeneration;
-    final ok = await verifier.verify();
+    final ok = await verifier.verify(
+      timeout: timeout,
+      attempts: attempts,
+      retryDelay: retryDelay,
+    );
     if (_disposed || gen != _verificationGeneration) return false;
     if (_current != ConnectionState.connected &&
         _current != ConnectionState.connecting) {
