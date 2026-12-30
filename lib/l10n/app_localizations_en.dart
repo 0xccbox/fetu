@@ -1096,6 +1096,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleActionBlock => 'Block';
 
   @override
+  String get ruleActionServer => 'Via server';
+
+  @override
   String get ruleSourcePreset => 'preset';
 
   @override
@@ -3216,6 +3219,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appsPickerActionBlock => 'Block';
 
   @override
+  String get appsPickerActionServer => 'Via server';
+
+  @override
+  String get appsPickerActionServerTitle => 'Via server…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'Always via the selected server, separately from the rest of the VPN';
+
+  @override
+  String get appsPickerServerPickTitle => 'Which server?';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'No servers can be pinned. Add or refresh a subscription.';
+
+  @override
+  String get appsPickerServerUnavailable => 'Server unavailable';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'The node is gone from the subscription or unsupported. The app waits and goes offline until you pick another server.';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'Custom server selection is ignored in Full Protection mode';
+
+  @override
   String get appsPickerActionDefault => 'Reset';
 
   @override
@@ -3798,6 +3829,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'Block internet access';
+
+  @override
+  String get routingAppActionServerHint =>
+      'Always via the selected server, separately from the main VPN';
+
+  @override
+  String get routingRuleUnavailableExit => 'Server unavailable';
 
   @override
   String get desktopAppsHintExcept =>

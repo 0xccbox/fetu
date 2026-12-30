@@ -1096,6 +1096,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get ruleActionBlock => 'Engelle';
 
   @override
+  String get ruleActionServer => 'Sunucu üzerinden';
+
+  @override
   String get ruleSourcePreset => 'hazır set';
 
   @override
@@ -3229,6 +3232,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appsPickerActionBlock => 'Engelle';
 
   @override
+  String get appsPickerActionServer => 'Sunucu üzerinden';
+
+  @override
+  String get appsPickerActionServerTitle => 'Sunucu üzerinden…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'Her zaman seçilen sunucu üzerinden, VPN\'in geri kalanından ayrı';
+
+  @override
+  String get appsPickerServerPickTitle => 'Hangi sunucu?';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'Sabitlenebilecek sunucu yok. Abonelik ekleyin veya yenileyin.';
+
+  @override
+  String get appsPickerServerUnavailable => 'Sunucu kullanılamıyor';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'Düğüm abonelikten kalkmış veya desteklenmiyor. Uygulama bekler ve başka sunucu seçene kadar çevrimdışı kalır.';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'Tam koruma modunda özel sunucu seçimi geçersizdir';
+
+  @override
   String get appsPickerActionDefault => 'Sıfırla';
 
   @override
@@ -3816,6 +3847,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'İnternet erişimini engelle';
+
+  @override
+  String get routingAppActionServerHint =>
+      'Her zaman seçilen sunucu üzerinden, ana VPN\'den ayrı';
+
+  @override
+  String get routingRuleUnavailableExit => 'Sunucu kullanılamıyor';
 
   @override
   String get desktopAppsHintExcept =>

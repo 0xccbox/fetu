@@ -68,6 +68,7 @@ abstract final class IsolationPolicyResolver {
       strictIsolation: true,
       ipv6Enabled: false,
       excludePackages: const <String>[],
+      pinnedExits: const [],
     );
   }
 

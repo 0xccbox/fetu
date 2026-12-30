@@ -22,6 +22,7 @@ class SplitRule {
     this.enabled = true,
     this.builtin = false,
     this.pathRegex,
+    this.exitServerId,
   });
 
   /// Уникальный идентификатор правила.
@@ -78,22 +79,37 @@ class SplitRule {
   /// Покрывает все процессы из папки установки (службы, обновления, игры).
   final String? pathRegex;
 
+  /// Идентификатор закреплённого сервера для действия `RuleAction.server`.
+  ///
+  /// Хранится только идентификатор узла: сами адреса и ключи остаются в
+  /// защищённом хранилище подписок. Для остальных действий поле равно `null`.
+  final String? exitServerId;
+
   /// Восстанавливает правило из JSON хранилища.
   factory SplitRule.fromJson(Map<String, dynamic> json) {
     String text(Object? value) => value is String ? value.trim() : '';
     final rawPath = text(json['path_regex']);
+    final rawExit = text(json['exit_server_id']);
+    var action = RuleAction.fromName(
+      json['action'] is String ? json['action'] as String : null,
+    );
+    // Правило «через сервер» без привязки безопаснее считать обычным proxy:
+    // так повреждённое хранилище не создаст несуществующий выход в ядре.
+    if (action == RuleAction.server && rawExit.isEmpty) {
+      action = RuleAction.proxy;
+    }
+    final exitServerId = action == RuleAction.server ? rawExit : '';
     return SplitRule(
       id: text(json['id']),
       type: RuleType.fromName(
         json['type'] is String ? json['type'] as String : null,
       ),
       pattern: text(json['pattern']),
-      action: RuleAction.fromName(
-        json['action'] is String ? json['action'] as String : null,
-      ),
+      action: action,
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
       builtin: json['builtin'] is bool ? json['builtin'] as bool : false,
       pathRegex: rawPath.isEmpty ? null : rawPath,
+      exitServerId: exitServerId.isEmpty ? null : exitServerId,
     );
   }
 
@@ -106,11 +122,16 @@ class SplitRule {
         'enabled': enabled,
         'builtin': builtin,
         if (pathRegex != null && pathRegex!.isNotEmpty) 'path_regex': pathRegex,
+        if (action == RuleAction.server &&
+            exitServerId != null &&
+            exitServerId!.isNotEmpty)
+          'exit_server_id': exitServerId,
       };
 
   /// Копия правила с заменёнными полями.
   ///
   /// [clearPathRegex] явно убирает маску папки, если она была задана.
+  /// [clearExitServerId] явно убирает привязку к серверу.
   SplitRule copyWith({
     String? id,
     RuleType? type,
@@ -120,6 +141,8 @@ class SplitRule {
     bool? builtin,
     String? pathRegex,
     bool clearPathRegex = false,
+    String? exitServerId,
+    bool clearExitServerId = false,
   }) =>
       SplitRule(
         id: id ?? this.id,
@@ -129,6 +152,8 @@ class SplitRule {
         enabled: enabled ?? this.enabled,
         builtin: builtin ?? this.builtin,
         pathRegex: clearPathRegex ? null : (pathRegex ?? this.pathRegex),
+        exitServerId:
+            clearExitServerId ? null : (exitServerId ?? this.exitServerId),
       );
 
   @override
@@ -140,11 +165,20 @@ class SplitRule {
       other.action == action &&
       other.enabled == enabled &&
       other.builtin == builtin &&
-      other.pathRegex == pathRegex;
+      other.pathRegex == pathRegex &&
+      other.exitServerId == exitServerId;
 
   @override
-  int get hashCode =>
-      Object.hash(id, type, pattern, action, enabled, builtin, pathRegex);
+  int get hashCode => Object.hash(
+        id,
+        type,
+        pattern,
+        action,
+        enabled,
+        builtin,
+        pathRegex,
+        exitServerId,
+      );
 
   @override
   String toString() =>

@@ -1090,6 +1090,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get ruleActionBlock => 'مسدود';
 
   @override
+  String get ruleActionServer => 'از طریق سرور';
+
+  @override
   String get ruleSourcePreset => 'پیش‌تنظیم';
 
   @override
@@ -3210,6 +3213,34 @@ class AppLocalizationsFa extends AppLocalizations {
   String get appsPickerActionBlock => 'مسدود';
 
   @override
+  String get appsPickerActionServer => 'از طریق سرور';
+
+  @override
+  String get appsPickerActionServerTitle => 'از طریق سرور…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'همیشه از طریق سرور انتخاب‌شده، جدا از بقیه VPN';
+
+  @override
+  String get appsPickerServerPickTitle => 'کدام سرور؟';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'سروری برای سنجاق کردن نیست. اشتراک را اضافه یا به‌روز کنید.';
+
+  @override
+  String get appsPickerServerUnavailable => 'سرور در دسترس نیست';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'گره از اشتراک حذف شده یا پشتیبانی نمی‌شود. برنامه صبر می‌کند و تا انتخاب سرور دیگر به اینترنت وصل نمی‌شود.';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'انتخاب سرور سفارشی در حالت حفاظت کامل کار نمی‌کند';
+
+  @override
   String get appsPickerActionDefault => 'بازنشانی';
 
   @override
@@ -3792,6 +3823,13 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'مسدود کردن دسترسی به اینترنت';
+
+  @override
+  String get routingAppActionServerHint =>
+      'همیشه از طریق سرور انتخاب‌شده، جدا از VPN اصلی';
+
+  @override
+  String get routingRuleUnavailableExit => 'سرور در دسترس نیست';
 
   @override
   String get desktopAppsHintExcept =>

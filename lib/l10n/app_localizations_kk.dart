@@ -1099,6 +1099,9 @@ class AppLocalizationsKk extends AppLocalizations {
   String get ruleActionBlock => 'Блоктау';
 
   @override
+  String get ruleActionServer => 'Сервер арқылы';
+
+  @override
   String get ruleSourcePreset => 'алдын ала';
 
   @override
@@ -3234,6 +3237,34 @@ class AppLocalizationsKk extends AppLocalizations {
   String get appsPickerActionBlock => 'Блоктау';
 
   @override
+  String get appsPickerActionServer => 'Сервер арқылы';
+
+  @override
+  String get appsPickerActionServerTitle => 'Сервер арқылы…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'Әрқашан таңдалған сервер арқылы, қалған VPN-нан бөлек';
+
+  @override
+  String get appsPickerServerPickTitle => 'Қай сервер арқылы?';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'Бекітуге болатын сервер жоқ. Жазылымды қосыңыз немесе жаңартыңыз.';
+
+  @override
+  String get appsPickerServerUnavailable => 'Сервер қолжетімсіз';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'Түйін жазылымнан жоғалды немесе қолдау көрсетілмейді. Қосымша күтіп, сіз басқа серверді таңдағанша интернетке шықпайды.';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'Толық қорғау режимінде жеке серверді таңдау жұмыс істемейді';
+
+  @override
   String get appsPickerActionDefault => 'Қалпына келтіру';
 
   @override
@@ -3822,6 +3853,13 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'Интернет қатынауын блоктау';
+
+  @override
+  String get routingAppActionServerHint =>
+      'Әрқашан таңдалған сервер арқылы, негізгі VPN-нан бөлек';
+
+  @override
+  String get routingRuleUnavailableExit => 'Сервер қолжетімсіз';
 
   @override
   String get desktopAppsHintExcept =>

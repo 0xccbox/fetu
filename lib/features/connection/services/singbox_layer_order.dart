@@ -8,10 +8,12 @@ import '../../split_tunnel/models/rule_action.dart';
 
 /// Стабильная сортировка правил Слоя 2 по действию.
 abstract final class SingBoxLayerOrder {
-  /// Ранг действия: блокировка важнее прокси, прокси важнее direct.
+  /// Ранг действия: блокировка важнее прокси и закреплённых серверов,
+  /// они — важнее direct.
   static int actionRank(RuleAction action) => switch (action) {
         RuleAction.block => 0,
         RuleAction.proxy => 1,
+        RuleAction.server => 1,
         RuleAction.direct => 2,
       };
 
@@ -32,9 +34,14 @@ abstract final class SingBoxLayerOrder {
   }
 
   /// Ранг уже собранного route-правила sing-box по его JSON.
+  ///
+  /// Закреплённые выходы (`srv_...`) стоят на одном уровне с `proxy`: они
+  /// должны успеть до direct-наборов, но не перекрывать явные блокировки.
   static int jsonRuleRank(Map<String, dynamic> rule) {
     if (rule['action'] == 'reject') return 0;
-    if (rule['outbound'] == RuleAction.proxy.outboundTag) return 1;
+    final outbound = rule['outbound'];
+    if (outbound == RuleAction.proxy.outboundTag) return 1;
+    if (outbound is String && outbound.startsWith('srv_')) return 1;
     return 2;
   }
 }

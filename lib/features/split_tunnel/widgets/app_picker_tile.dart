@@ -5,6 +5,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/android_shell_channel.dart';
+import '../models/exit_server_option.dart';
 import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
 import 'rule_action_chooser.dart';
@@ -27,7 +28,19 @@ class AppPickerTile extends StatefulWidget {
     this.strictIsolation = false,
     this.enabled = true,
     this.showPackageId,
+    this.exitServerId,
+    this.exitLabel,
+    this.availableServers = const <ExitServerOption>[],
   });
+
+  /// Идентификатор закреплённого сервера, если выбрано действие [RuleAction.server].
+  final String? exitServerId;
+
+  /// Подпись выбранного сервера для пилюли (короткое имя узла).
+  final String? exitLabel;
+
+  /// Серверы, доступные для выбора в меню «Через сервер…».
+  final List<ExitServerOption> availableServers;
 
   /// Метаданные приложения.
   final InstalledAppInfo app;
@@ -45,7 +58,7 @@ class AppPickerTile extends StatefulWidget {
   final Future<Uint8List?> Function(String packageName) loadIcon;
 
   /// Колбэк выбора нового действия (`null` — сброс).
-  final ValueChanged<RuleAction?> onSelected;
+  final void Function(RuleAction? action, {String? exitServerId}) onSelected;
 
   /// Доступна ли строка для изменения.
   final bool enabled;
@@ -68,12 +81,27 @@ class _AppPickerTileState extends State<AppPickerTile> {
       anchor,
       title: widget.app.label,
       currentAction: widget.action,
+      currentExitServerId: widget.exitServerId,
+      availableServers: widget.availableServers,
       strictIsolation: widget.strictIsolation,
     );
-    if (!mounted || !widget.enabled) return;
-    if (picked != null && picked.action != widget.action) {
+    if (!mounted || !widget.enabled || picked == null) return;
+    if (picked.action == RuleAction.server) {
+      final exitId = picked.exitServerId;
+      if (exitId == null || exitId.isEmpty) return;
+      widget.onSelected(RuleAction.server, exitServerId: exitId);
+    } else if (picked.action != widget.action) {
       widget.onSelected(picked.action);
     }
+  }
+
+  ExitServerOption? _selectedServer() {
+    final id = widget.exitServerId?.trim() ?? '';
+    if (id.isEmpty) return null;
+    for (final option in widget.availableServers) {
+      if (option.id == id) return option;
+    }
+    return null;
   }
 
   @override
@@ -86,19 +114,30 @@ class _AppPickerTileState extends State<AppPickerTile> {
     );
     final isRedundant = redundantReason != null;
     final highlighted = widget.action != null && !isRedundant;
+    final selectedServer = _selectedServer();
+    final serverMissing = widget.action == RuleAction.server &&
+        (widget.exitServerId == null ||
+            widget.exitServerId!.trim().isEmpty ||
+            selectedServer == null ||
+            !selectedServer.selectable);
 
     final showPackageId = widget.showPackageId ?? false;
 
     final subtitleText = redundantReason ??
-        ((showPackageId || widget.app.label == widget.app.packageName)
-            ? widget.app.packageName
-            : null);
+        (serverMissing
+            ? l10n.appsPickerServerUnavailableHint
+            : ((showPackageId || widget.app.label == widget.app.packageName)
+                ? widget.app.packageName
+                : null));
 
     final pillActionLabel = switch (widget.action) {
       null => l10n.appsPickerStateDefault,
       RuleAction.direct => l10n.appsPickerActionDirect,
       RuleAction.proxy => l10n.appsPickerActionProxy,
       RuleAction.block => l10n.appsPickerActionBlock,
+      RuleAction.server => widget.exitLabel ??
+          selectedServer?.name ??
+          l10n.appsPickerServerUnavailable,
     };
 
     return Opacity(
@@ -153,6 +192,7 @@ class _AppPickerTileState extends State<AppPickerTile> {
                   child: RuleActionPill(
                     action: widget.action,
                     highlighted: highlighted,
+                    exitLabel: pillActionLabel,
                   ),
                 ),
               ),

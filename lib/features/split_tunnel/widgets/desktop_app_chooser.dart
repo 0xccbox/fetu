@@ -3,29 +3,37 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/desktop_app_entry.dart';
+import '../models/exit_server_option.dart';
 import '../models/rule_action.dart';
+import 'rule_action_chooser.dart';
 
 /// Открывает меню программы компьютера: что войдёт в правило (процессы и
 /// папка программы) и выбор действия.
 ///
-/// Возвращает `({action, includeFolder})` или `null`, если меню закрыли.
-/// `action == null` означает сброс к общему режиму.
-Future<({RuleAction? action, bool includeFolder})?> showDesktopAppChooser(
+/// Возвращает `({action, includeFolder, exitServerId})` или `null`, если меню
+/// закрыли. `action == null` означает сброс к общему режиму. Для
+/// [RuleAction.server] [exitServerId] обязателен.
+Future<({RuleAction? action, bool includeFolder, String? exitServerId})?>
+    showDesktopAppChooser(
   BuildContext anchor, {
   required DesktopAppEntry entry,
   required RuleAction? currentAction,
   required bool includeFolder,
+  String? currentExitServerId,
+  List<ExitServerOption> availableServers = const <ExitServerOption>[],
   bool strictIsolation = false,
 }) {
   final l10n = AppLocalizations.of(anchor)!;
   final hasFolder = entry.hasFolder || includeFolder;
   var folderIncluded = includeFolder;
-  return showAnchoredPopover<({RuleAction? action, bool includeFolder})>(
+  final hasServerChoice = availableServers.isNotEmpty;
+  return showAnchoredPopover<
+      ({RuleAction? action, bool includeFolder, String? exitServerId})>(
     anchor,
     title: entry.label,
     subtitle: entry.executablePath.isNotEmpty ? entry.executablePath : null,
     estimatedHeight: PopoverMetrics.estimateHeight(
-      4 + (hasFolder ? 1 : 0),
+      4 + (hasFolder ? 1 : 0) + (hasServerChoice ? 1 : 0),
       extraHintLines: hasFolder ? 4 : 3,
     ),
     builder: (popoverContext) => StatefulBuilder(
@@ -51,8 +59,9 @@ Future<({RuleAction? action, bool includeFolder})?> showDesktopAppChooser(
             checked: currentAction == null,
             autofocus: currentAction == null,
             cascadeIndex: 1,
-            onTap: () => Navigator.of(popoverContext)
-                .pop((action: null, includeFolder: folderIncluded)),
+            onTap: () => Navigator.of(popoverContext).pop(
+              (action: null, includeFolder: folderIncluded, exitServerId: null),
+            ),
           ),
           PopoverTile.option(
             icon: Icons.bolt_outlined,
@@ -68,7 +77,8 @@ Future<({RuleAction? action, bool includeFolder})?> showDesktopAppChooser(
                 : () => Navigator.of(popoverContext).pop(
                       (
                         action: RuleAction.direct,
-                        includeFolder: folderIncluded
+                        includeFolder: folderIncluded,
+                        exitServerId: null,
                       ),
                     ),
           ),
@@ -84,18 +94,55 @@ Future<({RuleAction? action, bool includeFolder})?> showDesktopAppChooser(
             onTap: strictIsolation
                 ? null
                 : () => Navigator.of(popoverContext).pop(
-                      (action: RuleAction.proxy, includeFolder: folderIncluded),
+                      (
+                        action: RuleAction.proxy,
+                        includeFolder: folderIncluded,
+                        exitServerId: null,
+                      ),
                     ),
           ),
+          if (hasServerChoice)
+            PopoverTile.option(
+              icon: Icons.dns_outlined,
+              title: l10n.appsPickerActionServerTitle,
+              hint: strictIsolation
+                  ? l10n.appsPickerServerStrictHint
+                  : l10n.appsPickerActionServerHint,
+              checked: currentAction == RuleAction.server,
+              autofocus: !strictIsolation && currentAction == RuleAction.server,
+              cascadeIndex: 4,
+              onTap: strictIsolation
+                  ? null
+                  : () async {
+                      final picked = await showExitServerPicker(
+                        popoverContext,
+                        title: entry.label,
+                        currentExitServerId: currentExitServerId,
+                        servers: availableServers,
+                      );
+                      if (picked == null || !popoverContext.mounted) return;
+                      Navigator.of(popoverContext).pop(
+                        (
+                          action: RuleAction.server,
+                          includeFolder: folderIncluded,
+                          exitServerId: picked,
+                        ),
+                      );
+                    },
+            ),
           PopoverTile.option(
             icon: Icons.block_outlined,
             title: l10n.appsPickerActionBlock,
             hint: l10n.routingAppActionBlockHint,
             checked: currentAction == RuleAction.block,
             autofocus: currentAction == RuleAction.block,
-            cascadeIndex: 4,
+            cascadeIndex: hasServerChoice ? 5 : 4,
             onTap: () => Navigator.of(popoverContext).pop(
-              (action: RuleAction.block, includeFolder: folderIncluded),
+              (
+                action: RuleAction.block,
+                includeFolder: folderIncluded,
+                exitServerId: null,
+              ),
             ),
           ),
         ],

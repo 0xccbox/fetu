@@ -17,6 +17,7 @@ import '../../connection/models/config_generation_exception.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/dns_settings.dart';
 import '../models/custom_rule_set.dart';
+import '../models/exit_server_option.dart';
 import '../models/provider_routing_profile.dart';
 import '../models/provider_routing_suggestion.dart';
 import '../models/route_check_result.dart';
@@ -68,6 +69,12 @@ typedef OnRemoveProviderRuleSets = Future<void> Function(String providerId);
 /// Провайдер служебных доменов, которые всегда идут напрямую.
 typedef BypassDomainsProvider = List<String> Function();
 
+/// Провайдер доступных серверов для закрепления за приложениями.
+typedef ExitServerOptionsProvider = List<ExitServerOption> Function();
+
+/// Провайдер id закреплённых серверов, которые сейчас реально доступны.
+typedef AvailableExitIdsProvider = Set<String> Function();
+
 /// Контроллер Split Tunneling для UI (ChangeNotifier).
 class SplitTunnelController extends ChangeNotifier {
   /// Создаёт контроллер.
@@ -80,6 +87,8 @@ class SplitTunnelController extends ChangeNotifier {
     OnRefreshProviderRuleSets? onRefreshProviderRuleSets,
     OnRemoveProviderRuleSets? onRemoveProviderRuleSets,
     BypassDomainsProvider? bypassDomainsProvider,
+    ExitServerOptionsProvider? exitServerOptionsProvider,
+    AvailableExitIdsProvider? availableExitIdsProvider,
     bool Function()? isVpnActive,
     String? initialRegionCode,
   })  : _store = storage == null ? null : SplitTunnelStorage(storage),
@@ -90,6 +99,8 @@ class SplitTunnelController extends ChangeNotifier {
         _onRefreshProviderRuleSets = onRefreshProviderRuleSets,
         _onRemoveProviderRuleSets = onRemoveProviderRuleSets,
         _bypassDomainsProvider = bypassDomainsProvider,
+        _exitServerOptionsProvider = exitServerOptionsProvider,
+        _availableExitIdsProvider = availableExitIdsProvider,
         _isVpnActive = isVpnActive,
         _regionCode = RegionalPackCatalog.detectRegion(initialRegionCode);
 
@@ -101,6 +112,8 @@ class SplitTunnelController extends ChangeNotifier {
   OnRefreshProviderRuleSets? _onRefreshProviderRuleSets;
   OnRemoveProviderRuleSets? _onRemoveProviderRuleSets;
   BypassDomainsProvider? _bypassDomainsProvider;
+  ExitServerOptionsProvider? _exitServerOptionsProvider;
+  AvailableExitIdsProvider? _availableExitIdsProvider;
   final bool Function()? _isVpnActive;
 
   List<SplitRule> _rules = <SplitRule>[];
@@ -166,6 +179,8 @@ class SplitTunnelController extends ChangeNotifier {
     OnRefreshProviderRuleSets? onRefreshProviderRuleSets,
     OnRemoveProviderRuleSets? onRemoveProviderRuleSets,
     BypassDomainsProvider? bypassDomainsProvider,
+    ExitServerOptionsProvider? exitServerOptionsProvider,
+    AvailableExitIdsProvider? availableExitIdsProvider,
   }) {
     if (onSyncGeoRuleSets != null) _onSyncGeoRuleSets = onSyncGeoRuleSets;
     if (onInvalidateGeoRuleSet != null) {
@@ -182,6 +197,12 @@ class SplitTunnelController extends ChangeNotifier {
     }
     if (bypassDomainsProvider != null) {
       _bypassDomainsProvider = bypassDomainsProvider;
+    }
+    if (exitServerOptionsProvider != null) {
+      _exitServerOptionsProvider = exitServerOptionsProvider;
+    }
+    if (availableExitIdsProvider != null) {
+      _availableExitIdsProvider = availableExitIdsProvider;
     }
   }
 

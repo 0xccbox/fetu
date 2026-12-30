@@ -465,5 +465,6 @@ class SubscriptionSplitTunnel {
             ? RoutingPackCategory.globalService
             : RoutingPackCategory.regionalDirect,
         RuleAction.proxy => RoutingPackCategory.unblockProxy,
+        RuleAction.server => RoutingPackCategory.unblockProxy,
       };
 }

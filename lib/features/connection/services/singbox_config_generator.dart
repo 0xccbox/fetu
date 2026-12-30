@@ -13,7 +13,9 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
+import '../models/pinned_exit.dart';
 import '../models/server_node.dart';
+import 'singbox_exit_builder.dart';
 import 'singbox_extra_outbounds.dart';
 import 'singbox_masque_builder.dart';
 import 'singbox_module_builder.dart';
@@ -22,7 +24,6 @@ import 'singbox_routing_builder.dart';
 import 'singbox_tls_builder.dart';
 import 'singbox_transport_builder.dart';
 import 'singbox_trusttunnel_builder.dart';
-import 'singbox_wireguard_builder.dart';
 
 /// Генератор sing-box-lx конфигурации.
 class SingBoxConfigGenerator {
@@ -31,31 +32,8 @@ class SingBoxConfigGenerator {
   /// Собирает только исходящие узла и релея: `ConfigGenerationException`
   /// возникает именно здесь, а DNS, маршруты и JSON-кодирование на ответ не
   /// влияют. Вызывается для каждого кандидата при переключении и failover.
-  static bool canGenerate(ServerNode node, {ServerNode? relayNode}) {
-    try {
-      if (node.isModuleTransport) {
-        if (relayNode != null) return false;
-        SingBoxModuleBuilder.validateNode(node);
-        return true;
-      }
-      if (relayNode != null) {
-        if (relayNode.isModuleTransport) {
-          SingBoxModuleBuilder.validateNode(relayNode);
-        } else {
-          _buildProxyOutbounds(relayNode, tag: 'relay');
-        }
-      }
-      final detourTag = relayNode != null ? 'relay' : null;
-      if (_isEndpointProtocol(node.protocol)) {
-        _generateWireGuardEndpoint(node, tag: 'proxy', detour: detourTag);
-      } else {
-        _buildProxyOutbounds(node, tag: 'proxy', detour: detourTag);
-      }
-      return true;
-    } on ConfigGenerationException {
-      return false;
-    }
-  }
+  static bool canGenerate(ServerNode node, {ServerNode? relayNode}) =>
+      SingBoxExitBuilder.canGenerate(node, relayNode: relayNode);
 
   /// Генерирует полную sing-box конфигурацию для узла.
   ///
@@ -65,6 +43,7 @@ class SingBoxConfigGenerator {
   /// [routing] — опциональный 3-слойный снимок маршрутизации (режим, Split-DNS,
   /// локальная сеть, пакеты).
   /// [relayNode] — опциональный входной каскадный узел (мульти-каскад, `detour`).
+  /// [pinnedExits] — дополнительные выходы для правил «Через сервер…».
   ///
   /// Returns: JSON-строка конфигурации sing-box.
   /// Throws: [ConfigGenerationException] если конфигурация не может быть создана.
@@ -74,6 +53,7 @@ class SingBoxConfigGenerator {
     List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
     RoutingSnapshot? routing,
     ServerNode? relayNode,
+    List<PinnedExit> pinnedExits = const <PinnedExit>[],
     int? tunMtu,
     Map<String, TransportModuleEndpoint> moduleEndpoints = const {},
     Map<String, List<String>> moduleDnsServers = const {},
@@ -85,34 +65,25 @@ class SingBoxConfigGenerator {
         failure: ConfigGenerationFailure.unsupportedProtocol,
       );
     }
-    final endpoints = <Map<String, dynamic>>[];
-    final outbounds = <Map<String, dynamic>>[];
-
-    if (relayNode != null) {
-      outbounds.addAll(
-        _buildProxyOutbounds(
-          relayNode,
-          tag: 'relay',
-          moduleEndpoints: moduleEndpoints,
-        ),
-      );
-    }
-
-    final detourTag = relayNode != null ? 'relay' : null;
-    if (_isEndpointProtocol(node.protocol)) {
-      endpoints.add(
-        _generateWireGuardEndpoint(node, tag: 'proxy', detour: detourTag),
-      );
-    } else {
-      outbounds.addAll(
-        _buildProxyOutbounds(
-          node,
-          tag: 'proxy',
-          detour: detourTag,
-          moduleEndpoints: moduleEndpoints,
-        ),
-      );
-    }
+    // Источник закреплённых выходов — снимок маршрутизации (его собирает
+    // DI-слой из текущих подписок). Явный параметр нужен для прямых вызовов
+    // генератора в тестах/утилитах. В строгой изоляции закреплённые выходы
+    // не поднимаются: правила уже отфильтрованы, а лишний outbound не нужен.
+    final strictIsolation = routing?.strictIsolation ?? false;
+    final ruleExits = strictIsolation
+        ? const <PinnedExit>[]
+        : (routing?.pinnedExits ?? pinnedExits);
+    final supportedExits = PinnedExit.supported(ruleExits)
+        .where((exit) => exit.serverId != node.id)
+        .toList(growable: false);
+    final built = SingBoxExitBuilder.build(
+      node: node,
+      relayNode: relayNode,
+      pinnedExits: supportedExits,
+      moduleEndpoints: moduleEndpoints,
+    );
+    final endpoints = built.endpoints;
+    final outbounds = built.outbounds;
 
     outbounds.add(const {'type': 'direct', 'tag': 'direct'});
 
@@ -122,6 +93,8 @@ class SingBoxConfigGenerator {
         routing: routing,
         splitRules: splitRules,
         ruleSets: ruleSets,
+        pinnedExits: supportedExits,
+        mainNodeId: node.id,
       ),
       'inbounds': _generateInbounds(
         tunMtu: tunMtu,
@@ -133,6 +106,8 @@ class SingBoxConfigGenerator {
         routing: routing,
         splitRules: splitRules,
         ruleSets: ruleSets,
+        pinnedExits: supportedExits,
+        mainNodeId: node.id,
         moduleBypassRules: SingBoxModuleBuilder.buildRouteBypassRules(
           exitNode: node,
           relayNode: relayNode,
@@ -150,8 +125,6 @@ class SingBoxConfigGenerator {
       );
     }
   }
-
-  static bool _isEndpointProtocol(ProtocolType protocol) => protocol.isEndpoint;
 
   static bool _supportsMultiplex(ProtocolType protocol) =>
       protocol == ProtocolType.vless ||
@@ -191,6 +164,22 @@ class SingBoxConfigGenerator {
   }
 
   /// Строит исходящие узла: обычно одно, у ShadowTLS — два (SS поверх ShadowTLS).
+  ///
+  /// Публичный: используется [SingBoxExitBuilder] для основного и закреплённых
+  /// выходов, чтобы все они проходили один и тот же набор проверок протокола.
+  static List<Map<String, dynamic>> buildProxyOutbounds(
+    ServerNode node, {
+    required String tag,
+    String? detour,
+    Map<String, TransportModuleEndpoint> moduleEndpoints = const {},
+  }) =>
+      _buildProxyOutbounds(
+        node,
+        tag: tag,
+        detour: detour,
+        moduleEndpoints: moduleEndpoints,
+      );
+
   static List<Map<String, dynamic>> _buildProxyOutbounds(
     ServerNode node, {
     required String tag,
@@ -483,11 +472,4 @@ class SingBoxConfigGenerator {
       ),
     };
   }
-
-  static Map<String, dynamic> _generateWireGuardEndpoint(
-    ServerNode node, {
-    required String tag,
-    String? detour,
-  }) =>
-      SingBoxWireGuardBuilder.buildEndpoint(node, tag: tag, detour: detour);
 }

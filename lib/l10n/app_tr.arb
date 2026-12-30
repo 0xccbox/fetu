@@ -1426,6 +1426,17 @@
       }
     }
   },
+  "ruleActionServer": "Sunucu üzerinden",
+  "appsPickerActionServer": "Sunucu üzerinden",
+  "appsPickerActionServerTitle": "Sunucu üzerinden…",
+  "appsPickerActionServerHint": "Her zaman seçilen sunucu üzerinden, VPN'in geri kalanından ayrı",
+  "appsPickerServerPickTitle": "Hangi sunucu?",
+  "appsPickerServerEmpty": "Sabitlenebilecek sunucu yok. Abonelik ekleyin veya yenileyin.",
+  "appsPickerServerUnavailable": "Sunucu kullanılamıyor",
+  "appsPickerServerUnavailableHint": "Düğüm abonelikten kalkmış veya desteklenmiyor. Uygulama bekler ve başka sunucu seçene kadar çevrimdışı kalır.",
+  "appsPickerServerStrictHint": "Tam koruma modunda özel sunucu seçimi geçersizdir",
+  "routingAppActionServerHint": "Her zaman seçilen sunucu üzerinden, ana VPN'den ayrı",
+  "routingRuleUnavailableExit": "Sunucu kullanılamıyor",
   "cabinetSettingsTitle": "Cihaz ayarları",
   "cabinetSettingsManagedNote": "Bu anahtarın DNS koruması ve listeleri yönetici tarafından belirlenir.",
   "cabinetSettingsUnavailableNote": "Sunucu filtre kataloğunu henüz yüklemedi — filtre yönetimi kullanılamıyor.",

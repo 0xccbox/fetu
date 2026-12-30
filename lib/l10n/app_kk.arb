@@ -1426,6 +1426,17 @@
       }
     }
   },
+  "ruleActionServer": "Сервер арқылы",
+  "appsPickerActionServer": "Сервер арқылы",
+  "appsPickerActionServerTitle": "Сервер арқылы…",
+  "appsPickerActionServerHint": "Әрқашан таңдалған сервер арқылы, қалған VPN-нан бөлек",
+  "appsPickerServerPickTitle": "Қай сервер арқылы?",
+  "appsPickerServerEmpty": "Бекітуге болатын сервер жоқ. Жазылымды қосыңыз немесе жаңартыңыз.",
+  "appsPickerServerUnavailable": "Сервер қолжетімсіз",
+  "appsPickerServerUnavailableHint": "Түйін жазылымнан жоғалды немесе қолдау көрсетілмейді. Қосымша күтіп, сіз басқа серверді таңдағанша интернетке шықпайды.",
+  "appsPickerServerStrictHint": "Толық қорғау режимінде жеке серверді таңдау жұмыс істемейді",
+  "routingAppActionServerHint": "Әрқашан таңдалған сервер арқылы, негізгі VPN-нан бөлек",
+  "routingRuleUnavailableExit": "Сервер қолжетімсіз",
   "cabinetSettingsTitle": "Құрылғы параметрлері",
   "cabinetSettingsManagedNote": "Бұл кілттің DNS қорғауын және тізімдерін әкімші белгілейді.",
   "cabinetSettingsUnavailableNote": "Сервер сүзгі каталогын әлі жүктемеді — сүзгілерді басқару қолжетімсіз.",

@@ -3,6 +3,38 @@ part of 'split_tunnel_controller.dart';
 /// Операции [SplitTunnelController] с пользовательскими правилами,
 /// сайтами, приложениями и пресетами.
 extension SplitTunnelRuleOps on SplitTunnelController {
+  /// Доступные для закрепления серверы (для меню «Через сервер…»).
+  List<ExitServerOption> get exitServerOptions =>
+      _exitServerOptionsProvider?.call() ?? const <ExitServerOption>[];
+
+  /// Реально доступные сейчас id закреплённых выходов.
+  Set<String> get availableExitIds =>
+      _availableExitIdsProvider?.call() ?? const <String>{};
+
+  /// Вариант сервера по id (или `null`, если узел пропал из подписок).
+  ExitServerOption? exitServerOption(String? id) {
+    final target = id?.trim() ?? '';
+    if (target.isEmpty) return null;
+    for (final option in exitServerOptions) {
+      if (option.id == target) return option;
+    }
+    return null;
+  }
+
+  /// Полное правило приложения Android по имени пакета (для UI).
+  SplitRule? independentAppRuleFor(String packageName) {
+    final target = packageName.trim();
+    for (final rule in _rules) {
+      if (rule.builtin || !rule.enabled || rule.type != RuleType.app) continue;
+      if (SplitRule.splitPattern(rule.pattern).contains(target)) return rule;
+    }
+    return null;
+  }
+
+  /// Правило программы компьютера по её процессам (для UI).
+  SplitRule? ruleForDesktopApp(Iterable<String> processNames) =>
+      desktopAppRuleFor(processNames);
+
   /// Проверяет, куда пойдёт сайт/URL при текущих настройках («1-тап диагностика»).
   RouteCheckResult? checkRoute(String rawInput) => RouteChecker.check(
         rawInput: rawInput,
@@ -44,17 +76,33 @@ extension SplitTunnelRuleOps on SplitTunnelController {
       _applyEdit(SplitRuleEdits.setSiteAction(_rules, rule, action));
 
   /// Назначает или сбрасывает (`null`) правило для пакета [packageName].
-  Future<bool> setAppRule(String packageName, RuleAction? action) =>
-      _applyEdit(SplitRuleEdits.setAppRule(_rules, packageName, action));
+  ///
+  /// [exitServerId] обязателен для [RuleAction.server] и игнорируется
+  /// для остальных действий (привязка очищается).
+  Future<bool> setAppRule(
+    String packageName,
+    RuleAction? action, {
+    String? exitServerId,
+  }) =>
+      _applyEdit(
+        SplitRuleEdits.setAppRule(
+          _rules,
+          packageName,
+          action,
+          exitServerId: exitServerId,
+        ),
+      );
 
   /// Назначает или сбрасывает (`null`) правило программы компьютера.
   ///
   /// [pathRegex] — маска папки программы: `null` сохраняет прежнюю,
   /// пустая строка убирает, непустая заменяет.
+  /// [exitServerId] обязателен для [RuleAction.server].
   Future<bool> setDesktopAppRule({
     required List<String> processNames,
     required RuleAction? action,
     String? pathRegex,
+    String? exitServerId,
   }) =>
       _applyEdit(
         SplitRuleEdits.setDesktopAppRule(
@@ -62,6 +110,7 @@ extension SplitTunnelRuleOps on SplitTunnelController {
           processNames: processNames,
           action: action,
           pathRegex: pathRegex,
+          exitServerId: exitServerId,
         ),
       );
 

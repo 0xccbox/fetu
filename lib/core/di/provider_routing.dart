@@ -9,8 +9,10 @@ import 'dart:async';
 
 import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
+import 'package:fetu/core/di/pinned_exit_resolver.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
+import 'package:fetu/features/connection/models/pinned_exit.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/bootstrap_dns_selector.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -24,6 +26,7 @@ import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.d
 import 'package:fetu/features/split_tunnel/models/provider_routing_profile.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
+import 'package:fetu/features/split_tunnel/models/split_rule.dart';
 import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -291,12 +294,25 @@ abstract final class ProviderRouting {
       fallbackDns: resolvedDns.fallback,
       ipv6Enabled: ipv6Enabled,
     );
+    final pinnedExits = _resolvePinnedExits(split.rules);
     return IsolationPolicyResolver.apply(
       baseSnapshot.copyWith(
         bootstrapDns: BootstrapDnsSelector.instance.selected,
+        pinnedExits: pinnedExits,
       ),
       strictSettings,
     );
+  }
+
+  /// Разрешает закреплённые выходы из правил в узлы текущих подписок.
+  static List<PinnedExit> _resolvePinnedExits(List<SplitRule> rules) {
+    final ids = PinnedExitResolver.pinnedIdsFromRules(rules).toList();
+    if (ids.isEmpty) return const <PinnedExit>[];
+    try {
+      return PinnedExitResolver.fromGetIt(_sl).resolveExits(ids);
+    } on Object {
+      return const <PinnedExit>[];
+    }
   }
 
   /// Загружает в [splitTunnelController] профили всех провайдеров,

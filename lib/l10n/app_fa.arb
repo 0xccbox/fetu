@@ -1426,6 +1426,17 @@
       }
     }
   },
+  "ruleActionServer": "از طریق سرور",
+  "appsPickerActionServer": "از طریق سرور",
+  "appsPickerActionServerTitle": "از طریق سرور…",
+  "appsPickerActionServerHint": "همیشه از طریق سرور انتخاب‌شده، جدا از بقیه VPN",
+  "appsPickerServerPickTitle": "کدام سرور؟",
+  "appsPickerServerEmpty": "سروری برای سنجاق کردن نیست. اشتراک را اضافه یا به‌روز کنید.",
+  "appsPickerServerUnavailable": "سرور در دسترس نیست",
+  "appsPickerServerUnavailableHint": "گره از اشتراک حذف شده یا پشتیبانی نمی‌شود. برنامه صبر می‌کند و تا انتخاب سرور دیگر به اینترنت وصل نمی‌شود.",
+  "appsPickerServerStrictHint": "انتخاب سرور سفارشی در حالت حفاظت کامل کار نمی‌کند",
+  "routingAppActionServerHint": "همیشه از طریق سرور انتخاب‌شده، جدا از VPN اصلی",
+  "routingRuleUnavailableExit": "سرور در دسترس نیست",
   "cabinetSettingsTitle": "تنظیمات دستگاه",
   "cabinetSettingsManagedNote": "حفاظت DNS و فهرست‌های این کلید را مدیر تعیین می‌کند.",
   "cabinetSettingsUnavailableNote": "سرور هنوز فهرست فیلترها را بارگیری نکرده است — مدیریت فیلترها در دسترس نیست.",

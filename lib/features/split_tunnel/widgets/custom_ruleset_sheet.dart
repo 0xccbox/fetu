@@ -237,6 +237,7 @@ class _CustomRuleSetSheetState extends State<_CustomRuleSetSheet> {
         RuleAction.proxy => Icons.vpn_lock_rounded,
         RuleAction.direct => Icons.bolt_rounded,
         RuleAction.block => Icons.gpp_good_rounded,
+        RuleAction.server => Icons.dns_rounded,
       };
 
   static String _descriptionFor(AppLocalizations l10n, RuleAction action) =>
@@ -244,5 +245,6 @@ class _CustomRuleSetSheetState extends State<_CustomRuleSetSheet> {
         RuleAction.proxy => l10n.routingCustomActionProxyDesc,
         RuleAction.direct => l10n.routingCustomActionDirectDesc,
         RuleAction.block => l10n.routingCustomActionBlockDesc,
+        RuleAction.server => l10n.routingAppActionServerHint,
       };
 }

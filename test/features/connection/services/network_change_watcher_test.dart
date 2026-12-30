@@ -446,12 +446,16 @@ void main() {
 
       // Первое событие запускает долгий зонд Wi-Fi.
       connectivityController.add(const [ConnectivityResult.wifi]);
-      await Future<void>.delayed(const Duration(milliseconds: 35));
+      for (var i = 0; i < 200 && probeCalls < 1; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(probeCalls, 1);
 
       // Сеть успела смениться на сотовую: старый зонд должен быть отброшен.
       connectivityController.add(const [ConnectivityResult.mobile]);
-      await Future<void>.delayed(const Duration(milliseconds: 35));
+      for (var i = 0; i < 200 && probeCalls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(probeCalls, 2);
       fast.complete(
         NetworkSnapshot(
@@ -461,7 +465,9 @@ void main() {
           timestamp: DateTime.now(),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      for (var i = 0; i < 200 && handedOverSnapshots.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(handedOverSnapshots.map((s) => s.fingerprint), ['cell:lte']);
 
       slow.complete(

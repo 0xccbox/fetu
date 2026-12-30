@@ -93,9 +93,14 @@ class _AppRulesSectionState extends State<AppRulesSection> {
   Future<void> _setAction(
     SplitTunnelController split,
     String packageName,
-    RuleAction? action,
-  ) async {
-    final ok = await split.setAppRule(packageName, action);
+    RuleAction? action, {
+    String? exitServerId,
+  }) async {
+    final ok = await split.setAppRule(
+      packageName,
+      action,
+      exitServerId: exitServerId,
+    );
     if (!mounted || ok) return;
     showRoutingErrorIfAny(context, split);
   }
@@ -255,19 +260,33 @@ class _AppRulesSectionState extends State<AppRulesSection> {
     SplitTunnelController split,
     RoutingMode effectiveMode,
     bool strict,
-  ) =>
-      AppPickerTile(
-        key: ValueKey<String>(app.packageName),
-        app: app,
-        action: split.actionForApp(app.packageName),
-        routingMode: effectiveMode,
-        strictIsolation: strict,
-        loadIcon: _picker.iconFor,
-        enabled: !strict,
-        showPackageId: widget.showPackageIds,
-        onSelected: (action) =>
-            unawaited(_setAction(split, app.packageName, action)),
-      );
+  ) {
+    final rule = split.independentAppRuleFor(app.packageName);
+    final exitId = rule?.exitServerId;
+    final option = split.exitServerOption(exitId);
+    final exitLabel = rule?.action == RuleAction.server ? option?.name : null;
+    return AppPickerTile(
+      key: ValueKey<String>(app.packageName),
+      app: app,
+      action: split.actionForApp(app.packageName),
+      exitServerId: exitId,
+      exitLabel: exitLabel,
+      availableServers: split.exitServerOptions,
+      routingMode: effectiveMode,
+      strictIsolation: strict,
+      loadIcon: _picker.iconFor,
+      enabled: !strict,
+      showPackageId: widget.showPackageIds,
+      onSelected: (action, {String? exitServerId}) => unawaited(
+        _setAction(
+          split,
+          app.packageName,
+          action,
+          exitServerId: exitServerId,
+        ),
+      ),
+    );
+  }
 }
 
 class _SearchAndSystemRow extends StatelessWidget {

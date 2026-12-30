@@ -84,6 +84,7 @@ system-prompt.md
 
 # Временные файлы
 *.tmp
+.tmp-tools/
 *.bak
 *.swp
 *~

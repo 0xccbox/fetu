@@ -5,6 +5,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/desktop_app_entry.dart';
+import '../models/exit_server_option.dart';
 import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
 import 'desktop_app_chooser.dart';
@@ -26,6 +27,9 @@ class DesktopAppTile extends StatefulWidget {
     this.routingMode = RoutingMode.smart,
     this.strictIsolation = false,
     this.enabled = true,
+    this.exitServerId,
+    this.exitLabel,
+    this.availableServers = const <ExitServerOption>[],
   });
 
   /// Описание программы.
@@ -34,6 +38,15 @@ class DesktopAppTile extends StatefulWidget {
   /// Текущее действие правила (`null` — по общим правилам).
   final RuleAction? action;
 
+  /// Идентификатор закреплённого сервера для действия [RuleAction.server].
+  final String? exitServerId;
+
+  /// Подпись выбранного сервера для пилюли.
+  final String? exitLabel;
+
+  /// Серверы, доступные для выбора в меню «Через сервер…».
+  final List<ExitServerOption> availableServers;
+
   /// Учитывает ли текущее правило папку программы.
   final bool includeFolder;
 
@@ -41,7 +54,11 @@ class DesktopAppTile extends StatefulWidget {
   final Future<Uint8List?> Function(String? iconKey) loadIcon;
 
   /// Колбэк выбора действия и учёта папки.
-  final void Function(RuleAction? action, bool includeFolder) onSelected;
+  final void Function(
+    RuleAction? action,
+    bool includeFolder, {
+    String? exitServerId,
+  }) onSelected;
 
   /// Текущий режим маршрутизации (для определения дублирующих правил).
   final RoutingMode routingMode;
@@ -81,10 +98,16 @@ class _DesktopAppTileState extends State<DesktopAppTile> {
       entry: widget.entry,
       currentAction: widget.action,
       includeFolder: widget.includeFolder,
+      currentExitServerId: widget.exitServerId,
+      availableServers: widget.availableServers,
       strictIsolation: widget.strictIsolation,
     );
     if (!mounted || !widget.enabled || picked == null) return;
-    widget.onSelected(picked.action, picked.includeFolder);
+    widget.onSelected(
+      picked.action,
+      picked.includeFolder,
+      exitServerId: picked.exitServerId,
+    );
   }
 
   @override
@@ -98,15 +121,26 @@ class _DesktopAppTileState extends State<DesktopAppTile> {
     );
     final isRedundant = redundantReason != null;
     final highlighted = widget.action != null && !isRedundant;
+    final selectedServer = _selectedServer();
+    final serverMissing = widget.action == RuleAction.server &&
+        (widget.exitServerId == null ||
+            widget.exitServerId!.trim().isEmpty ||
+            selectedServer == null ||
+            !selectedServer.selectable);
 
-    final subtitleText =
-        redundantReason ?? _defaultSubtitle(l10n, entry, widget.action != null);
+    final subtitleText = redundantReason ??
+        (serverMissing
+            ? l10n.appsPickerServerUnavailableHint
+            : _defaultSubtitle(l10n, entry, widget.action != null));
 
     final pillActionLabel = switch (widget.action) {
       null => l10n.appsPickerStateDefault,
       RuleAction.direct => l10n.appsPickerActionDirect,
       RuleAction.proxy => l10n.appsPickerActionProxy,
       RuleAction.block => l10n.appsPickerActionBlock,
+      RuleAction.server => widget.exitLabel ??
+          selectedServer?.name ??
+          l10n.appsPickerServerUnavailable,
     };
 
     return Opacity(
@@ -164,6 +198,7 @@ class _DesktopAppTileState extends State<DesktopAppTile> {
                   child: RuleActionPill(
                     action: widget.action,
                     highlighted: highlighted,
+                    exitLabel: pillActionLabel,
                   ),
                 ),
               ),
@@ -172,6 +207,15 @@ class _DesktopAppTileState extends State<DesktopAppTile> {
         ),
       ),
     );
+  }
+
+  ExitServerOption? _selectedServer() {
+    final id = widget.exitServerId?.trim() ?? '';
+    if (id.isEmpty) return null;
+    for (final option in widget.availableServers) {
+      if (option.id == id) return option;
+    }
+    return null;
   }
 
   String? _defaultSubtitle(

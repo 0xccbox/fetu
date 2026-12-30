@@ -6,6 +6,7 @@ library;
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/utils/unique_id.dart';
 import '../../connection/models/local_rule_set_ref.dart';
+import '../../connection/models/pinned_exit.dart';
 import '../../settings/models/dns_settings.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
@@ -23,9 +24,13 @@ class RoutingSnapshotBuilder {
   const RoutingSnapshotBuilder._();
 
   /// Проверяет, действует ли [action] в выбранном [mode].
+  ///
+  /// В global `proxy` дублирует выход по умолчанию, а `server` задаёт
+  /// отдельный выход и потому действует.
   static bool isActionEffectiveInMode(RuleAction action, RoutingMode mode) =>
       switch (mode) {
-        RoutingMode.global => action == RuleAction.block,
+        RoutingMode.global =>
+          action == RuleAction.block || action == RuleAction.server,
         RoutingMode.smart => true,
         RoutingMode.selective => action != RuleAction.direct,
       };
@@ -128,6 +133,7 @@ class RoutingSnapshotBuilder {
     bool blockStun = true,
     bool ipv6Enabled = false,
     List<String> excludePackages = const <String>[],
+    List<PinnedExit> pinnedExits = const <PinnedExit>[],
   }) {
     final userActive = rules.where((r) => r.enabled).toList();
     final orderedPacks = _orderByActionPriority(activePacks);
@@ -202,6 +208,7 @@ class RoutingSnapshotBuilder {
       blockStun: blockStun,
       ipv6Enabled: ipv6Enabled,
       excludePackages: List.unmodifiable(excludePackages),
+      pinnedExits: List.unmodifiable(pinnedExits),
       droppedInlineRules: droppedEntries,
     );
   }
@@ -209,6 +216,7 @@ class RoutingSnapshotBuilder {
   static int _actionRank(RuleAction action) => switch (action) {
         RuleAction.block => 0,
         RuleAction.proxy => 1,
+        RuleAction.server => 1,
         RuleAction.direct => 2,
       };
 

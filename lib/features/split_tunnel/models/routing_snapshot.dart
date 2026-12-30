@@ -9,6 +9,7 @@ library;
 import 'package:meta/meta.dart';
 
 import '../../connection/models/local_rule_set_ref.dart';
+import '../../connection/models/pinned_exit.dart';
 import '../../settings/models/dns_settings.dart';
 import 'routing_mode.dart';
 import 'split_rule.dart';
@@ -35,6 +36,7 @@ class RoutingSnapshot {
     this.strictIsolation = false,
     this.ipv6Enabled = false,
     this.excludePackages = const <String>[],
+    this.pinnedExits = const <PinnedExit>[],
     this.droppedInlineRules = 0,
   });
 
@@ -97,6 +99,12 @@ class RoutingSnapshot {
   /// (`tun.exclude_package`): их трафик идёт мимо VPN.
   final List<String> excludePackages;
 
+  /// Разрешённые закреплённые выходы для правил [RuleAction.server].
+  ///
+  /// Собираются DI-слоем из текущих подписок; отсутствие узла здесь означает,
+  /// что его приложения закрываются (`reject`), а не уходят в обход.
+  final List<PinnedExit> pinnedExits;
+
   /// Сколько JSON-записей правил не поместилось в лимит inline-правил и было
   /// отброшено при сборке снимка (аудит A15). Ненулевое значение показывается
   /// пользователю как предупреждение.
@@ -121,6 +129,7 @@ class RoutingSnapshot {
     bool? strictIsolation,
     bool? ipv6Enabled,
     List<String>? excludePackages,
+    List<PinnedExit>? pinnedExits,
     int? droppedInlineRules,
   }) =>
       RoutingSnapshot(
@@ -141,6 +150,7 @@ class RoutingSnapshot {
         strictIsolation: strictIsolation ?? this.strictIsolation,
         ipv6Enabled: ipv6Enabled ?? this.ipv6Enabled,
         excludePackages: excludePackages ?? this.excludePackages,
+        pinnedExits: pinnedExits ?? this.pinnedExits,
         droppedInlineRules: droppedInlineRules ?? this.droppedInlineRules,
       );
 

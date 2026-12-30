@@ -58,6 +58,7 @@ abstract final class DesktopProcessRuleEdit {
     required List<String> processNames,
     required RuleAction? action,
     String? pathRegex,
+    String? exitServerId,
   }) {
     final normalizedNames = ProcessNameList.merge(processNames);
     if (normalizedNames.isEmpty) {
@@ -147,6 +148,11 @@ abstract final class DesktopProcessRuleEdit {
       pattern: pattern,
       action: action,
       pathRegex: effectivePath,
+      exitServerId: action == RuleAction.server
+          ? (exitServerId?.trim().isNotEmpty == true
+              ? exitServerId!.trim()
+              : existing?.exitServerId)
+          : null,
     );
     final next = <SplitRule>[...remainder]..insert(
         insertAt < 0 || insertAt > remainder.length

@@ -2109,6 +2109,12 @@ abstract class AppLocalizations {
   /// **'Блокировать'**
   String get ruleActionBlock;
 
+  /// No description provided for @ruleActionServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через сервер'**
+  String get ruleActionServer;
+
   /// No description provided for @ruleSourcePreset.
   ///
   /// In ru, this message translates to:
@@ -5710,6 +5716,54 @@ abstract class AppLocalizations {
   /// **'Блок'**
   String get appsPickerActionBlock;
 
+  /// No description provided for @appsPickerActionServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через сервер'**
+  String get appsPickerActionServer;
+
+  /// No description provided for @appsPickerActionServerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через сервер…'**
+  String get appsPickerActionServerTitle;
+
+  /// No description provided for @appsPickerActionServerHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всегда через выбранный сервер, отдельно от остального VPN'**
+  String get appsPickerActionServerHint;
+
+  /// No description provided for @appsPickerServerPickTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через какой сервер?'**
+  String get appsPickerServerPickTitle;
+
+  /// No description provided for @appsPickerServerEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет серверов, которые можно закрепить. Добавьте или обновите подписку.'**
+  String get appsPickerServerEmpty;
+
+  /// No description provided for @appsPickerServerUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер недоступен'**
+  String get appsPickerServerUnavailable;
+
+  /// No description provided for @appsPickerServerUnavailableHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Узел пропал из подписки или не поддерживается. Приложение ждёт и не выходит в интернет, пока вы не выберете другой сервер.'**
+  String get appsPickerServerUnavailableHint;
+
+  /// No description provided for @appsPickerServerStrictHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'В режиме «Полная защита» выбор своего сервера не действует'**
+  String get appsPickerServerStrictHint;
+
   /// No description provided for @appsPickerActionDefault.
   ///
   /// In ru, this message translates to:
@@ -6723,6 +6777,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Запретить доступ в интернет'**
   String get routingAppActionBlockHint;
+
+  /// No description provided for @routingAppActionServerHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всегда через выбранный сервер, отдельно от основного VPN'**
+  String get routingAppActionServerHint;
+
+  /// No description provided for @routingRuleUnavailableExit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер недоступен'**
+  String get routingRuleUnavailableExit;
 
   /// No description provided for @desktopAppsHintExcept.
   ///

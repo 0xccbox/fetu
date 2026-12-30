@@ -82,6 +82,7 @@ class _SiteActionTileState extends State<SiteActionTile> {
         RuleAction.proxy => Icons.vpn_lock_outlined,
         RuleAction.direct => Icons.bolt_outlined,
         RuleAction.block => Icons.block_outlined,
+        RuleAction.server => Icons.dns_outlined,
         null => fallback,
       };
 
@@ -101,6 +102,7 @@ class _SiteActionTileState extends State<SiteActionTile> {
       RuleAction.direct => l10n.appsPickerActionDirect,
       RuleAction.proxy => l10n.appsPickerActionProxy,
       RuleAction.block => l10n.appsPickerActionBlock,
+      RuleAction.server => l10n.appsPickerActionServer,
     };
 
     return Opacity(

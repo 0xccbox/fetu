@@ -61,14 +61,17 @@ class RuleEngine {
   ///
   /// Throws: [SplitRuleLimitException] если активных правил больше
   /// [SplitTunnelConstants.maxInlineRules].
-  static List<Map<String, dynamic>> buildRouteRules(List<SplitRule> rules) {
+  static List<Map<String, dynamic>> buildRouteRules(
+    List<SplitRule> rules, {
+    Map<String, String> exitTags = const <String, String>{},
+  }) {
     final active = rules.where((r) => r.enabled).toList();
     if (active.length > SplitTunnelConstants.maxInlineRules) {
       throw const SplitRuleLimitException(SplitTunnelConstants.maxInlineRules);
     }
     final result = <Map<String, dynamic>>[];
     for (final rule in active) {
-      final json = _rulesToJson(rule);
+      final json = _rulesToJson(rule, exitTags: exitTags);
       if (result.length + json.length > SplitTunnelConstants.maxInlineRules) {
         throw const SplitRuleLimitException(
           SplitTunnelConstants.maxInlineRules,
@@ -103,13 +106,14 @@ class RuleEngine {
     List<SplitRule> rules, {
     void Function(int dropped)? onDropped,
     int? maxEntries,
+    Map<String, String> exitTags = const <String, String>{},
   }) {
     final limit = maxEntries ?? SplitTunnelConstants.maxInlineRules;
     final result = <Map<String, dynamic>>[];
     var dropped = 0;
     for (final rule in rules) {
       if (!rule.enabled) continue;
-      final json = _rulesToJson(rule);
+      final json = _rulesToJson(rule, exitTags: exitTags);
       if (json.isEmpty) continue;
       for (final item in json) {
         if (_appendCoalesced(result, item, limit)) continue;
@@ -182,7 +186,12 @@ class RuleEngine {
   ///
   /// Правило программы на компьютере с маской папки даёт два правила:
   /// по именам процессов и по пути исполняемого файла (`process_path_regex`).
-  static List<Map<String, dynamic>> _rulesToJson(SplitRule rule) {
+  /// Правило «через сервер» получает `outbound: srv_<id>`, только если выход
+  /// реально доступен; иначе трафик закрывается (`reject`) без подмены.
+  static List<Map<String, dynamic>> _rulesToJson(
+    SplitRule rule, {
+    Map<String, String> exitTags = const <String, String>{},
+  }) {
     final isProcess = rule.type == RuleType.process;
     final rawValues = isProcess
         ? SplitRule.splitProcessNames(rule.pattern)
@@ -199,9 +208,7 @@ class RuleEngine {
     final isLegacyGeoIp = rule.type == RuleType.geoip;
     // Географические страны поддерживаются только отдельными rule_set.
     if (isLegacyGeoIp && !values.contains('private')) return const [];
-    final action = rule.action == RuleAction.block
-        ? const {'action': 'reject'}
-        : {'outbound': rule.action.outboundTag};
+    final action = _outboundFor(rule, exitTags);
     final result = <Map<String, dynamic>>[];
     if (isLegacyGeoIp || values.isNotEmpty) {
       result.add({
@@ -222,6 +229,36 @@ class RuleEngine {
       });
     }
     return result;
+  }
+
+  /// Куда направить правило: reject для block и для недоступного выхода.
+  ///
+  /// «Через сервер» допустим только для приложений и программ: домены и
+  /// адреса не привязаны к приложению, поэтому такое правило не должно
+  /// молча уводить чужой трафик на закреплённый выход.
+  ///
+  /// [exitTags] — доступные id узлов и их теги outbound (`srv_...` или `proxy`
+  /// для основного сервера). Неизвестный id → `reject`, без подмены.
+  static Map<String, dynamic> _outboundFor(
+    SplitRule rule,
+    Map<String, String> exitTags,
+  ) {
+    switch (rule.action) {
+      case RuleAction.block:
+        return const {'action': 'reject'};
+      case RuleAction.server:
+        final supportsServer =
+            rule.type == RuleType.app || rule.type == RuleType.process;
+        final exitId = rule.exitServerId?.trim() ?? '';
+        final tag = exitId.isEmpty ? null : exitTags[exitId];
+        if (!supportsServer || tag == null || tag.isEmpty) {
+          return const {'action': 'reject'};
+        }
+        return {'outbound': tag};
+      case RuleAction.proxy:
+      case RuleAction.direct:
+        return {'outbound': rule.action.outboundTag};
+    }
   }
 
   static bool _isValueValid(RuleType type, String value) {
@@ -270,13 +307,19 @@ class RuleEngine {
     List<SplitRule> layer1Rules,
     List<SplitRule> layer2Rules, {
     int? maxEntries,
+    Map<String, String> exitTags = const <String, String>{},
   }) {
     final limit = maxEntries ?? SplitTunnelConstants.maxInlineRules;
-    final layer1 = buildRouteRulesCapped(layer1Rules, maxEntries: limit);
+    final layer1 = buildRouteRulesCapped(
+      layer1Rules,
+      maxEntries: limit,
+      exitTags: exitTags,
+    );
     final remaining = limit - layer1.length;
     final layer2 = buildRouteRulesCapped(
       layer2Rules,
       maxEntries: remaining < 0 ? 0 : remaining,
+      exitTags: exitTags,
     );
     return (layer1: layer1, layer2: layer2);
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fetu/core/di/modules/protected_storage_recovery.dart';
+import 'package:fetu/core/di/pinned_exit_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
@@ -211,6 +212,12 @@ void registerSubscriptionServices({
       ...ProviderRouting.allSubscriptionHosts(),
       ...?ProviderRouting.captiveBypassDomainsProvider?.call(),
     ],
+    exitServerOptionsProvider: () =>
+        PinnedExitResolver.fromGetIt(sl).optionsForUi(),
+    availableExitIdsProvider: () =>
+        PinnedExitResolver.fromGetIt(sl).availableIds(
+      splitTunnelController.rules,
+    ),
     onRefreshProviderRuleSets: (providerId) async {
       for (final item in providersController.all) {
         if (item.storageKey == providerId) {

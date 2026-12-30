@@ -1079,6 +1079,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ruleActionBlock => 'حظر';
 
   @override
+  String get ruleActionServer => 'عبر الخادم';
+
+  @override
   String get ruleSourcePreset => 'إعداد مسبق';
 
   @override
@@ -3188,6 +3191,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appsPickerActionBlock => 'حظر';
 
   @override
+  String get appsPickerActionServer => 'عبر الخادم';
+
+  @override
+  String get appsPickerActionServerTitle => 'عبر الخادم…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'دائمًا عبر الخادم المحدد، بشكل منفصل عن بقية VPN';
+
+  @override
+  String get appsPickerServerPickTitle => 'أي خادم؟';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'لا توجد خوادم يمكن تثبيتها. أضف أو حدّث الاشتراك.';
+
+  @override
+  String get appsPickerServerUnavailable => 'الخادم غير متاح';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'اختفت العقدة من الاشتراك أو أنها غير مدعومة. سينتظر التطبيق ولن يتصل بالإنترنت حتى تختار خادمًا آخر.';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'اختيار خادم مخصص لا يعمل في وضع الحماية الكاملة';
+
+  @override
   String get appsPickerActionDefault => 'إعادة تعيين';
 
   @override
@@ -3763,6 +3794,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'حظر الوصول إلى الإنترنت';
+
+  @override
+  String get routingAppActionServerHint =>
+      'دائمًا عبر الخادم المحدد، بشكل منفصل عن VPN الرئيسي';
+
+  @override
+  String get routingRuleUnavailableExit => 'الخادم غير متاح';
 
   @override
   String get desktopAppsHintExcept =>

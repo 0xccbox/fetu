@@ -90,7 +90,10 @@ class RouteChecker {
       if (DomainMatcher.matches(domain, rule.type, rule.pattern)) {
         return RouteCheckResult(
           domain: domain,
-          action: rule.action,
+          // Закреплённый сервер действует только для приложений/программ.
+          // Для сайта ядро закрывает такой трафик, значит и здесь блокировка.
+          action:
+              rule.action == RuleAction.server ? RuleAction.block : rule.action,
           source: RouteMatchSource.userRule,
           matchedRule: rule,
           recognizedServiceId: service?.id,
@@ -111,7 +114,8 @@ class RouteChecker {
       if (DomainMatcher.matches(domain, rule.type, rule.pattern)) {
         return RouteCheckResult(
           domain: domain,
-          action: rule.action,
+          action:
+              rule.action == RuleAction.server ? RuleAction.block : rule.action,
           source: RouteMatchSource.packRule,
           matchedRule: rule,
           matchedPackId: item.pack.id,
@@ -160,7 +164,8 @@ class RouteChecker {
       if (_matchesIpRule(rule, address, isPrivate)) {
         return RouteCheckResult(
           domain: canonical,
-          action: rule.action,
+          action:
+              rule.action == RuleAction.server ? RuleAction.block : rule.action,
           source: RouteMatchSource.userRule,
           matchedRule: rule,
         );
@@ -185,7 +190,9 @@ class RouteChecker {
       if (_matchesIpRule(item.rule, address, isPrivate)) {
         return RouteCheckResult(
           domain: canonical,
-          action: item.rule.action,
+          action: item.rule.action == RuleAction.server
+              ? RuleAction.block
+              : item.rule.action,
           source: RouteMatchSource.packRule,
           matchedRule: item.rule,
           matchedPackId: item.pack.id,
@@ -291,6 +298,7 @@ class RouteChecker {
   static int _actionRank(RuleAction action) => switch (action) {
         RuleAction.block => 0,
         RuleAction.proxy => 1,
+        RuleAction.server => 1,
         RuleAction.direct => 2,
       };
 }

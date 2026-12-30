@@ -47,6 +47,7 @@ class CustomRuleSet {
       RuleAction.block => RoutingPackCategory.privacyBlock,
       RuleAction.direct => RoutingPackCategory.globalService,
       RuleAction.proxy => RoutingPackCategory.unblockProxy,
+      RuleAction.server => RoutingPackCategory.unblockProxy,
     };
     final ipOnly = isIpOnly || looksIpOnly(url, name);
     return RoutingPack(

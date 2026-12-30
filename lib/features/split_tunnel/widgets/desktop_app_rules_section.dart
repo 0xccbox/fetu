@@ -67,8 +67,9 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
     DesktopAppEntry entry,
     RuleAction? action,
     bool includeFolder,
-    SplitRule? existing,
-  ) async {
+    SplitRule? existing, {
+    String? exitServerId,
+  }) async {
     final split = context.read<SplitTunnelController>();
     final String? pathRegex;
     if (action == null) {
@@ -82,6 +83,7 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
       processNames: entry.processNames,
       action: action,
       pathRegex: pathRegex,
+      exitServerId: exitServerId,
     );
     if (!mounted || ok) return;
     showRoutingErrorIfAny(context, split);
@@ -200,13 +202,24 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
                     key: ValueKey<String>('rule:${row.rule.id}'),
                     entry: row.entry,
                     action: row.rule.action,
+                    exitServerId: row.rule.exitServerId,
+                    exitLabel:
+                        split.exitServerOption(row.rule.exitServerId)?.name,
+                    availableServers: split.exitServerOptions,
                     includeFolder: row.rule.pathRegex?.isNotEmpty == true,
                     routingMode: effectiveMode,
                     strictIsolation: strict,
                     enabled: !strict,
                     loadIcon: _picker.iconFor,
-                    onSelected: (action, includeFolder) => unawaited(
-                      _apply(row.entry, action, includeFolder, row.rule),
+                    onSelected: (action, includeFolder, {exitServerId}) =>
+                        unawaited(
+                      _apply(
+                        row.entry,
+                        action,
+                        includeFolder,
+                        row.rule,
+                        exitServerId: exitServerId,
+                      ),
                     ),
                   ),
               ],
@@ -221,13 +234,21 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
                     key: ValueKey<String>('app:${entry.id}'),
                     entry: entry,
                     action: split.actionForDesktopApp(entry.processNames),
+                    availableServers: split.exitServerOptions,
                     includeFolder: entry.hasFolder,
                     routingMode: effectiveMode,
                     strictIsolation: strict,
                     enabled: !strict,
                     loadIcon: _picker.iconFor,
-                    onSelected: (action, includeFolder) => unawaited(
-                      _apply(entry, action, includeFolder, null),
+                    onSelected: (action, includeFolder, {exitServerId}) =>
+                        unawaited(
+                      _apply(
+                        entry,
+                        action,
+                        includeFolder,
+                        null,
+                        exitServerId: exitServerId,
+                      ),
                     ),
                   ),
               ],

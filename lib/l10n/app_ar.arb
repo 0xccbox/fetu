@@ -1426,6 +1426,17 @@
       }
     }
   },
+  "ruleActionServer": "عبر الخادم",
+  "appsPickerActionServer": "عبر الخادم",
+  "appsPickerActionServerTitle": "عبر الخادم…",
+  "appsPickerActionServerHint": "دائمًا عبر الخادم المحدد، بشكل منفصل عن بقية VPN",
+  "appsPickerServerPickTitle": "أي خادم؟",
+  "appsPickerServerEmpty": "لا توجد خوادم يمكن تثبيتها. أضف أو حدّث الاشتراك.",
+  "appsPickerServerUnavailable": "الخادم غير متاح",
+  "appsPickerServerUnavailableHint": "اختفت العقدة من الاشتراك أو أنها غير مدعومة. سينتظر التطبيق ولن يتصل بالإنترنت حتى تختار خادمًا آخر.",
+  "appsPickerServerStrictHint": "اختيار خادم مخصص لا يعمل في وضع الحماية الكاملة",
+  "routingAppActionServerHint": "دائمًا عبر الخادم المحدد، بشكل منفصل عن VPN الرئيسي",
+  "routingRuleUnavailableExit": "الخادم غير متاح",
   "cabinetSettingsTitle": "إعدادات الجهاز",
   "cabinetSettingsManagedNote": "تُضبط حماية DNS والقوائم لهذا المفتاح من قبل المسؤول.",
   "cabinetSettingsUnavailableNote": "لم يُحمّل الخادم دليل الفلاتر بعد — إدارة الفلاتر غير متاحة.",

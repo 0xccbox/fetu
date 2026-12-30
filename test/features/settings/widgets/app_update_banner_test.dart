@@ -144,7 +144,7 @@ void main() {
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.8.10',
           signedManifestSource: ScriptedManifestSource(
-            () async => testManifest(version: '1.9.0'),
+            () async => testManifest(version: '9.9.9'),
           ),
         ),
       );
@@ -156,7 +156,7 @@ void main() {
 
       final l10n =
           AppLocalizations.of(tester.element(find.byType(AppUpdateBanner)))!;
-      expect(find.text(l10n.updateBannerTitle('1.9.0')), findsOneWidget);
+      expect(find.text(l10n.updateBannerTitle('9.9.9')), findsOneWidget);
       expect(find.text(l10n.updateBannerAction), findsOneWidget);
 
       await tester.tap(find.text(l10n.updateBannerAction));
@@ -165,14 +165,14 @@ void main() {
       expect(find.byType(AppUpdateSheet), findsOneWidget);
       expect(find.text(l10n.updateSheetTitle), findsOneWidget);
       expect(find.text(AppVersionResolver.version), findsOneWidget);
-      expect(find.text('1.9.0'), findsOneWidget);
+      expect(find.text('9.9.9'), findsOneWidget);
       expect(find.text(l10n.settingsUpdateDownload), findsOneWidget);
 
-      // «Позже» закрывает шторку и скрывает баннер для версии 1.9.0.
+      // «Позже» закрывает шторку и скрывает баннер для версии 9.9.9.
       await tester.tap(find.text(l10n.updateSheetLater));
       await tester.pumpAndSettle();
       expect(find.byType(AppUpdateSheet), findsNothing);
-      expect(find.text(l10n.updateBannerTitle('1.9.0')), findsNothing);
+      expect(find.text(l10n.updateBannerTitle('9.9.9')), findsNothing);
       expect(controller.hasUpdate, isTrue);
     });
 

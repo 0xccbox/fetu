@@ -173,7 +173,11 @@ void main() {
       addTearDown(monitor.dispose);
 
       monitor.startMonitoring(node);
-      await Future.delayed(const Duration(milliseconds: 120));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (!events.contains(ProtocolHealth.failed) &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       monitor.stopMonitoring();
 
       expect(events, contains(ProtocolHealth.failed));

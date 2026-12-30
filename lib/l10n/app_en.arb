@@ -1640,6 +1640,17 @@
       }
     }
   },
+  "ruleActionServer": "Via server",
+  "appsPickerActionServer": "Via server",
+  "appsPickerActionServerTitle": "Via server…",
+  "appsPickerActionServerHint": "Always via the selected server, separately from the rest of the VPN",
+  "appsPickerServerPickTitle": "Which server?",
+  "appsPickerServerEmpty": "No servers can be pinned. Add or refresh a subscription.",
+  "appsPickerServerUnavailable": "Server unavailable",
+  "appsPickerServerUnavailableHint": "The node is gone from the subscription or unsupported. The app waits and goes offline until you pick another server.",
+  "appsPickerServerStrictHint": "Custom server selection is ignored in Full Protection mode",
+  "routingAppActionServerHint": "Always via the selected server, separately from the main VPN",
+  "routingRuleUnavailableExit": "Server unavailable",
   "cabinetSettingsTitle": "Device settings",
   "cabinetSettingsManagedNote": "DNS protection and lists for this key are set by the administrator.",
   "cabinetSettingsUnavailableNote": "The server has not loaded the filter catalog yet — filter management is unavailable.",

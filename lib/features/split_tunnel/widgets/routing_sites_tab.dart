@@ -385,6 +385,8 @@ class _RoutingSitesTabState extends State<RoutingSitesTab> {
         RuleAction.proxy => l10n.routingCheckResultProxy(result.domain),
         RuleAction.direct => l10n.routingCheckResultDirect(result.domain),
         RuleAction.block => l10n.routingCheckResultBlock(result.domain),
+        // Для сайтов закреплённый сервер не действует — ядро блокирует запрос.
+        RuleAction.server => l10n.routingCheckResultBlock(result.domain),
       };
 }
 

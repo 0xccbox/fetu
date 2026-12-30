@@ -47,9 +47,11 @@ try {
     $apkDir = 'build/app/outputs/flutter-apk'
     $apkOutput = Join-Path $apkDir 'app-release.apk'
 
+    # Не добавлять --no-pub: Flutter должен пересоздать список Android-плагинов
+    # в режиме release, иначе в нём может остаться integration_test после тестов.
     # Универсальный APK для Android TV (32- и 64-битный ARM) собираем первым,
     # чтобы в app-release.apk после сборки остался основной ARM64-APK для телефонов.
-    & flutter build apk --no-pub --release --obfuscate '--split-debug-info=build/symbols/android-tv-apk' --target-platform android-arm,android-arm64
+    & flutter build apk --release --obfuscate '--split-debug-info=build/symbols/android-tv-apk' --target-platform android-arm,android-arm64
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать универсальный APK для Android TV.' }
     & $verifyAndroid -Artifact $apkOutput -ExpectedAbis 'arm64-v8a,armeabi-v7a'
     if ($LASTEXITCODE -ne 0) { throw 'Универсальный APK для Android TV не прошёл проверку.' }
@@ -59,7 +61,7 @@ try {
     Write-Host "Собран APK для Android TV (ARM64 + ARM32): $tvApkPath"
     Write-Host "SHA-256: $hash"
 
-    & flutter build apk --no-pub --release --obfuscate '--split-debug-info=build/symbols/android-apk' --target-platform android-arm64
+    & flutter build apk --release --obfuscate '--split-debug-info=build/symbols/android-apk' --target-platform android-arm64
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать подписанный релизный APK.' }
     & $verifyAndroid -Artifact $apkOutput -ExpectedAbis 'arm64-v8a'
     if ($LASTEXITCODE -ne 0) { throw 'Подписанный релизный APK не прошёл проверку.' }
@@ -70,7 +72,7 @@ try {
     Write-Host "SHA-256: $hash"
 
     if (-not $Apk) {
-        & flutter build appbundle --no-pub --release --obfuscate '--split-debug-info=build/symbols/android-aab' --target-platform android-arm64 --dart-define=FETU_PLAY_BUILD=true
+        & flutter build appbundle --release --obfuscate '--split-debug-info=build/symbols/android-aab' --target-platform android-arm64 --dart-define=FETU_PLAY_BUILD=true
         if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать подписанный AAB.' }
 
         $aabPath = 'build/app/outputs/bundle/release/app-release.aab'

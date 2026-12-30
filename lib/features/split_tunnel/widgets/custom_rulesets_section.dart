@@ -155,6 +155,7 @@ class _CustomRuleSetTile extends StatelessWidget {
       RuleAction.proxy => Icons.vpn_lock_rounded,
       RuleAction.direct => Icons.bolt_rounded,
       RuleAction.block => Icons.gpp_good_rounded,
+      RuleAction.server => Icons.dns_rounded,
     };
 
     void toggle(bool value) => applyRoutingChange(

@@ -130,6 +130,7 @@ class _GeoBaseTile extends StatelessWidget {
       RuleAction.block => Icons.gpp_good_rounded,
       RuleAction.direct => Icons.account_balance_outlined,
       RuleAction.proxy => Icons.public_rounded,
+      RuleAction.server => Icons.public_rounded,
     };
 
     final VoidCallback? rowTap = strictIsolation

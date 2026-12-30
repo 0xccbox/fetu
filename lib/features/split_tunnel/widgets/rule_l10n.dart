@@ -42,6 +42,7 @@ extension RuleActionL10n on RuleAction {
         RuleAction.proxy => l10n.ruleActionProxy,
         RuleAction.direct => l10n.ruleActionDirect,
         RuleAction.block => l10n.ruleActionBlock,
+        RuleAction.server => l10n.ruleActionServer,
       };
 
   /// Причина, по которой правило сейчас ничего не меняет (или приостановлено).

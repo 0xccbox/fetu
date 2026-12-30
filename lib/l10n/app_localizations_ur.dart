@@ -1093,6 +1093,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get ruleActionBlock => 'بلاک';
 
   @override
+  String get ruleActionServer => 'سرور کے ذریعے';
+
+  @override
   String get ruleSourcePreset => 'پری سیٹ';
 
   @override
@@ -3222,6 +3225,34 @@ class AppLocalizationsUr extends AppLocalizations {
   String get appsPickerActionBlock => 'بلاک';
 
   @override
+  String get appsPickerActionServer => 'سرور کے ذریعے';
+
+  @override
+  String get appsPickerActionServerTitle => 'سرور کے ذریعے…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'ہمیشہ منتخب سرور کے ذریعے، باقی VPN سے الگ';
+
+  @override
+  String get appsPickerServerPickTitle => 'کون سا سرور؟';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'پن کرنے کے لیے کوئی سرور نہیں۔ سبسکرپشن شامل کریں یا تازہ کریں۔';
+
+  @override
+  String get appsPickerServerUnavailable => 'سرور دستیاب نہیں';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'نوڈ سبسکرپشن سے غائب ہو گیا یا غیر معاون ہے۔ ایپ انتظار کرے گی اور دوسرا سرور منتخب کرنے تک آن لائن نہیں آئے گی۔';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'مکمل حفاظت کے موڈ میں اپنا سرور منتخب کرنا کام نہیں کرتا';
+
+  @override
   String get appsPickerActionDefault => 'ری سیٹ';
 
   @override
@@ -3808,6 +3839,13 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'انٹرنیٹ رسائی بلاک کریں';
+
+  @override
+  String get routingAppActionServerHint =>
+      'ہمیشہ منتخب سرور کے ذریعے، مرکزی VPN سے الگ';
+
+  @override
+  String get routingRuleUnavailableExit => 'سرور دستیاب نہیں';
 
   @override
   String get desktopAppsHintExcept =>

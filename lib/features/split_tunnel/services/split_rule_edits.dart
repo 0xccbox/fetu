@@ -234,12 +234,14 @@ abstract final class SplitRuleEdits {
   static RuleEdit setAppRule(
     List<SplitRule> rules,
     String packageName,
-    RuleAction? action,
-  ) {
+    RuleAction? action, {
+    String? exitServerId,
+  }) {
     final normalized = SplitRuleValidator.normalizePattern(
       RuleType.app,
       packageName,
     );
+    final exitId = action == RuleAction.server ? exitServerId?.trim() : null;
     var changed = false;
     final cleaned = <SplitRule>[];
     SplitRule? exactRule;
@@ -271,21 +273,38 @@ abstract final class SplitRuleEdits {
     }
 
     if (exactRule != null) {
-      if (exactRule.action == action && exactRule.enabled && !changed) {
+      final sameExit = exactRule.exitServerId == exitId;
+      if (exactRule.action == action &&
+          exactRule.enabled &&
+          sameExit &&
+          !changed) {
         return const RuleEdit.unchanged();
       }
       if (!exactRule.enabled &&
           !SplitRuleBudget.userFits(
             cleaned,
-            [exactRule.copyWith(enabled: true, action: action)],
+            [
+              exactRule.copyWith(
+                enabled: true,
+                action: action,
+                exitServerId: exitId,
+                clearExitServerId: exitId == null,
+              ),
+            ],
           )) {
         return const RuleEdit.failed(SplitTunnelError.limitReached);
       }
       return RuleEdit.changed([
         for (final rule in cleaned)
-          identical(rule, exactRule)
-              ? rule.copyWith(action: action, enabled: true)
-              : rule,
+          if (identical(rule, exactRule))
+            rule.copyWith(
+              action: action,
+              enabled: true,
+              exitServerId: exitId,
+              clearExitServerId: exitId == null,
+            )
+          else
+            rule,
       ]);
     }
 
@@ -303,6 +322,7 @@ abstract final class SplitRuleEdits {
         type: RuleType.app,
         pattern: normalized,
         action: action,
+        exitServerId: exitId,
       ),
     ]);
   }
@@ -318,12 +338,14 @@ abstract final class SplitRuleEdits {
     required List<String> processNames,
     required RuleAction? action,
     String? pathRegex,
+    String? exitServerId,
   }) {
     final result = DesktopProcessRuleEdit.apply(
       rules,
       processNames: processNames,
       action: action,
       pathRegex: pathRegex,
+      exitServerId: exitServerId,
     );
     if (result.error != null) return RuleEdit.failed(result.error!);
     if (result.rules == null) return const RuleEdit.unchanged();

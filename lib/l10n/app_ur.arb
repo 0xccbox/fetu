@@ -1426,6 +1426,17 @@
       }
     }
   },
+  "ruleActionServer": "سرور کے ذریعے",
+  "appsPickerActionServer": "سرور کے ذریعے",
+  "appsPickerActionServerTitle": "سرور کے ذریعے…",
+  "appsPickerActionServerHint": "ہمیشہ منتخب سرور کے ذریعے، باقی VPN سے الگ",
+  "appsPickerServerPickTitle": "کون سا سرور؟",
+  "appsPickerServerEmpty": "پن کرنے کے لیے کوئی سرور نہیں۔ سبسکرپشن شامل کریں یا تازہ کریں۔",
+  "appsPickerServerUnavailable": "سرور دستیاب نہیں",
+  "appsPickerServerUnavailableHint": "نوڈ سبسکرپشن سے غائب ہو گیا یا غیر معاون ہے۔ ایپ انتظار کرے گی اور دوسرا سرور منتخب کرنے تک آن لائن نہیں آئے گی۔",
+  "appsPickerServerStrictHint": "مکمل حفاظت کے موڈ میں اپنا سرور منتخب کرنا کام نہیں کرتا",
+  "routingAppActionServerHint": "ہمیشہ منتخب سرور کے ذریعے، مرکزی VPN سے الگ",
+  "routingRuleUnavailableExit": "سرور دستیاب نہیں",
   "cabinetSettingsTitle": "ڈیوائس کی ترتیبات",
   "cabinetSettingsManagedNote": "اس کلید کی DNS حفاظت اور فہرستیں منتظم مقرر کرتا ہے۔",
   "cabinetSettingsUnavailableNote": "سرور نے فلٹر کیٹلاگ ابھی لوڈ نہیں کیا — فلٹر کا انتظام دستیاب نہیں۔",

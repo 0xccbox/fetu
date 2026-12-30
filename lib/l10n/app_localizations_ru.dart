@@ -1092,6 +1092,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ruleActionBlock => 'Блокировать';
 
   @override
+  String get ruleActionServer => 'Через сервер';
+
+  @override
   String get ruleSourcePreset => 'набор';
 
   @override
@@ -3232,6 +3235,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appsPickerActionBlock => 'Блок';
 
   @override
+  String get appsPickerActionServer => 'Через сервер';
+
+  @override
+  String get appsPickerActionServerTitle => 'Через сервер…';
+
+  @override
+  String get appsPickerActionServerHint =>
+      'Всегда через выбранный сервер, отдельно от остального VPN';
+
+  @override
+  String get appsPickerServerPickTitle => 'Через какой сервер?';
+
+  @override
+  String get appsPickerServerEmpty =>
+      'Нет серверов, которые можно закрепить. Добавьте или обновите подписку.';
+
+  @override
+  String get appsPickerServerUnavailable => 'Сервер недоступен';
+
+  @override
+  String get appsPickerServerUnavailableHint =>
+      'Узел пропал из подписки или не поддерживается. Приложение ждёт и не выходит в интернет, пока вы не выберете другой сервер.';
+
+  @override
+  String get appsPickerServerStrictHint =>
+      'В режиме «Полная защита» выбор своего сервера не действует';
+
+  @override
   String get appsPickerActionDefault => 'Сброс';
 
   @override
@@ -3817,6 +3848,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'Запретить доступ в интернет';
+
+  @override
+  String get routingAppActionServerHint =>
+      'Всегда через выбранный сервер, отдельно от основного VPN';
+
+  @override
+  String get routingRuleUnavailableExit => 'Сервер недоступен';
 
   @override
   String get desktopAppsHintExcept =>
