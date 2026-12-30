@@ -85,7 +85,10 @@ Future<void> registerServerServices() async {
                 ),
       isTunnelActive: () =>
           sl.isRegistered<VpnConnectionService>() &&
-          sl<VpnConnectionService>().currentState.isActive,
+          (sl<VpnConnectionService>().currentState ==
+                  ConnectionState.connected ||
+              sl<VpnConnectionService>().currentState ==
+                  ConnectionState.connecting),
     ),
   );
   sl.registerLazySingleton<ServerHealthController>(
@@ -112,7 +115,10 @@ Future<void> registerServerServices() async {
       ),
       isTunnelActive: () =>
           sl.isRegistered<VpnConnectionService>() &&
-          sl<VpnConnectionService>().currentState == ConnectionState.connected,
+          (sl<VpnConnectionService>().currentState ==
+                  ConnectionState.connected ||
+              sl<VpnConnectionService>().currentState ==
+                  ConnectionState.connecting),
     ),
   );
   sl.registerLazySingleton<SmartNodeScorer>(

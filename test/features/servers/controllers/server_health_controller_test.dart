@@ -660,7 +660,8 @@ void main() {
     expect(liveSecond.hashCode, liveFirst.hashCode);
   });
 
-  test('bypass=null переходит на прямой зонд вместо unsupported', () async {
+  test('bypass=null возвращает unsupported и не зондирует сквозь активный VPN',
+      () async {
     var bypassCalls = 0;
     var directCalls = 0;
     final ping = PingService(
@@ -683,10 +684,10 @@ void main() {
 
     await controller.checkServers(ownerKey: 'main', nodes: [node]);
     final result = controller.reportFor('main')!.resultFor(node)!;
-    expect(result.state, ServerHealthState.reachable);
-    expect(result.method, ServerHealthMethod.tls);
+    expect(result.state, ServerHealthState.unsupported);
+    expect(result.method, ServerHealthMethod.none);
     expect(bypassCalls, greaterThanOrEqualTo(1));
-    expect(directCalls, greaterThanOrEqualTo(1));
+    expect(directCalls, 0);
   });
 
   test('смешанный bypass false+null даёт unreachable, а не unsupported',

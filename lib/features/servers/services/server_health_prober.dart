@@ -210,8 +210,14 @@ class ServerHealthProber {
         method: ServerHealthMethod.bypass,
       );
     }
+    // При активном VPN нельзя откатываться на прямой сокет: он уйдёт сквозь
+    // туннель и нарисует ложную зелёную точку заблокированному серверу.
     if (sawNull) {
-      return _probeDirect(node, canContinue);
+      return ServerHealthResult(
+        state: ServerHealthState.unsupported,
+        checkedAt: _now(),
+        method: ServerHealthMethod.none,
+      );
     }
     return ServerHealthResult(
       state: ServerHealthState.unreachable,
