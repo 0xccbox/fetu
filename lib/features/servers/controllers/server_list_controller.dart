@@ -1,5 +1,4 @@
-/// Контроллер списка серверов, измерения задержек (кэш 5 минут)
-/// и умного подбора через [SmartNodeScorer].
+/// Контроллер списка серверов, измерения задержек и умного подбора.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -117,9 +116,13 @@ class ServerListController extends ChangeNotifier {
   /// Идёт ли замер задержек или умный подбор для текущего снимка подписки.
   bool get isMeasuring => _measurement != null;
 
+  /// Идёт ли замер или умный подбор именно для подписки [subscription].
+  bool isMeasuringFor(Subscription? subscription) =>
+      _measurement != null &&
+      subscription != null &&
+      identical(_subscription, subscription);
+
   /// Последний результат умного подбора для текущего снимка подписки.
-  ///
-  /// Для актуального замера используйте [latencyForNodeInstance].
   SmartSelectionResult? get lastSmartResult =>
       (_subscription?.isExpired ?? false) ? null : _lastSmartResult;
 
@@ -146,8 +149,6 @@ class ServerListController extends ChangeNotifier {
           : _freshInfo(node, _clock())?.latencyMs;
 
   /// Синхронизирует список серверов при изменении снимка подписки.
-  ///
-  /// Если подключён DI-провайдер, именно он задаёт актуальную подписку.
   void syncWithSubscription([Subscription? subscription]) {
     if (_disposed) return;
     final provider = _subscriptionProvider;
@@ -156,8 +157,6 @@ class ServerListController extends ChangeNotifier {
   }
 
   /// Измеряет задержку и рассчитывает рейтинг для узлов текущей подписки.
-  ///
-  /// При [forceRefresh] = false использует 5-минутный кэш (правило 22).
   Future<void> refreshLatencies({
     Subscription? subscription,
     bool forceRefresh = false,

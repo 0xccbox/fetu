@@ -43,6 +43,7 @@ class HomeProviderSection extends StatelessWidget {
     required this.sectionAnchor,
     this.firstServerAnchorKey,
     this.firstProtocolAnchorKey,
+    this.checkServersOnRefresh = false,
   });
 
   /// Номер провайдера (0 — основной).
@@ -63,6 +64,9 @@ class HomeProviderSection extends StatelessWidget {
   /// Якорь первой капсулы выбора протокола (2+ канала) для живой подсказки.
   final GlobalKey? firstProtocolAnchorKey;
 
+  /// Обновлять ли точки доступности после ручного обновления одной подписки.
+  final bool checkServersOnRefresh;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -71,8 +75,8 @@ class HomeProviderSection extends StatelessWidget {
     final snapshot = context.select<ProvidersController, _SectionSnapshot>(
       (providers) => _SectionSnapshot.from(providers, index),
     );
-    final isMeasuring = context.select<ServerListController, bool>(
-      (servers) => servers.isMeasuring,
+    final isMeasuringHere = context.select<ServerListController, bool>(
+      (servers) => servers.isMeasuringFor(snapshot.subscription),
     );
     final providerKey = snapshot.controller?.storageKey;
     final healthReport =
@@ -119,16 +123,23 @@ class HomeProviderSection extends StatelessWidget {
           subscription,
           languageCode: languageCode,
         );
+        final isSmartSelectingHere =
+            selection.isSmartSelectingFor(c.storageKey) || isMeasuringHere;
+        final isSmartSwitchingHere =
+            selection.isSwitchingToSmartFor(c.storageKey, subscription);
         final isSmartSource =
             selection.isSmartOwner(c.storageKey, subscription) ||
+                isSmartSelectingHere ||
+                isSmartSwitchingHere ||
                 ((state == vpn.ConnectionState.connecting || preparing) &&
                     selection.isSmartConnectingFor(c.storageKey, subscription));
         final manualSwitchNode = selection.manualSwitchingNode;
         final isSmartTransition = isSmartSource &&
-            (state == vpn.ConnectionState.connecting ||
-                preparing ||
-                selection.isSwitchingToSmart ||
-                (isSmartActive && isMeasuring));
+            (isSmartSelectingHere ||
+                isSmartSwitchingHere ||
+                (selection.isSmartConnectingFor(c.storageKey, subscription) &&
+                    (state == vpn.ConnectionState.connecting || preparing)) ||
+                (isSmartActive && isMeasuringHere));
         final isSmartConnected = state == vpn.ConnectionState.connected &&
             isSmartSource &&
             !isSmartTransition;
@@ -142,7 +153,8 @@ class HomeProviderSection extends StatelessWidget {
             ? SmartSelectionButton(
                 isSelected: isSmartConnected,
                 isConnecting: isSmartConnecting,
-                isLoading: isMeasuring,
+                isLoading: isMeasuringHere ||
+                    (isSmartSelectingHere && !isSmartConnected),
                 statusText:
                     isSmartConnected ? selection.activeSmartReason : null,
                 activeServerName: isSmartConnected && current != null
@@ -235,11 +247,7 @@ class HomeProviderSection extends StatelessWidget {
           onRefresh: snapshot.subscriptionUrl == null ||
                   (snapshot.restoreFailed && !snapshot.sessionOnly)
               ? null
-              : () => refreshSubscriptionFlow(
-                    context,
-                    target: c,
-                    showError: false,
-                  ),
+              : () => unawaited(_refreshProvider(context, c)),
           onRemove: subscription == null
               ? null
               : () => removeSubscriptionFlow(context, target: c),
@@ -272,6 +280,35 @@ class HomeProviderSection extends StatelessWidget {
           healthReport: healthReport,
         );
       },
+    );
+  }
+
+  /// Обновляет подписку одного провайдера и тихо обновляет точки доступности.
+  Future<void> _refreshProvider(
+    BuildContext context,
+    SubscriptionController controller,
+  ) async {
+    final beforeUpdated = controller.lastUpdatedAt;
+    final beforeStatus = controller.refreshStatus;
+    await refreshSubscriptionFlow(
+      context,
+      target: controller,
+      showError: false,
+    );
+    if (!context.mounted) return;
+    final ranRefresh = controller.lastUpdatedAt != beforeUpdated ||
+        controller.refreshStatus != beforeStatus;
+    if (!ranRefresh || controller.refreshStatus?.error != null) return;
+    if (!checkServersOnRefresh ||
+        controller.isExpired ||
+        controller.nodes.isEmpty) {
+      return;
+    }
+    await checkServersAndShowResult(
+      context,
+      providerKey: controller.storageKey,
+      quiet: true,
+      showNotice: false,
     );
   }
 

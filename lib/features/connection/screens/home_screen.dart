@@ -283,6 +283,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasHealthCheck = context.select(
       (ServerHealthController? controller) => controller != null,
     );
+    final checkServersOnRefresh = context.select(
+      (SettingsController s) => s.checkServersOnRefresh,
+    );
     final canRetry = context.select<ConnectionController, bool>(
       (c) => c.canRetryLastConnection,
     );
@@ -319,6 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
               i == firstServerProviderIndex ? _tourServerKey : null,
           firstProtocolAnchorKey:
               i == firstServerProviderIndex ? _tourProtocolKey : null,
+          checkServersOnRefresh: checkServersOnRefresh,
         ),
       if (keyboardInset > 0)
         SliverToBoxAdapter(child: SizedBox(height: keyboardInset)),

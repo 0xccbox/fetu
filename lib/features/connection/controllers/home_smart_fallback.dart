@@ -58,6 +58,7 @@ extension HomeSmartFallback on HomeSelectionController {
     // собственные закрепления цепочки принимают номер через `_chainPin`.
     _smartChainId++;
     _revision++;
+    _smartSelectingProviderKey = null;
     _selectedProviderKey = providers.ownerOf(source)?.storageKey;
     _switchingTarget = switchingTarget;
     _selection = (
@@ -167,6 +168,7 @@ extension HomeSmartFallback on HomeSelectionController {
     var token = chainId;
     bool isFresh() => !_disposed && token == _smartChainId;
     conn.setPreparing(true);
+    final ownerKey = providers.ownerOf(source)?.storageKey;
     try {
       for (var i = 0; i < chain.length; i++) {
         if (!isFresh() || !canSelect(source)) return;
@@ -219,6 +221,12 @@ extension HomeSmartFallback on HomeSelectionController {
         }
       }
     } finally {
+      if (!_disposed &&
+          ownerKey != null &&
+          _smartSelectingProviderKey == ownerKey) {
+        _smartSelectingProviderKey = null;
+        notifyListeners();
+      }
       // Выбор остаётся закреплённым и после ошибки, как при обычном запуске:
       // экран показывает, какой сервер не удалось поднять, и даёт «Повторить».
       if (!_disposed && token == _smartChainId) {
@@ -282,6 +290,7 @@ extension HomeSmartFallback on HomeSelectionController {
     String? smartReason,
   }) async {
     final conn = connection;
+    final ownerKey = providers.ownerOf(source)?.storageKey;
     var token = chainId;
     bool isFresh() => !_disposed && token == _smartChainId;
     try {
@@ -318,6 +327,12 @@ extension HomeSmartFallback on HomeSelectionController {
       }
       if (isFresh()) _resetSelectionAfterFailure();
     } finally {
+      if (!_disposed &&
+          ownerKey != null &&
+          _smartSelectingProviderKey == ownerKey) {
+        _smartSelectingProviderKey = null;
+        notifyListeners();
+      }
       if (isFresh() && _switchingTarget != null) {
         _switchingTarget = null;
         notifyListeners();

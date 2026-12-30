@@ -97,6 +97,7 @@ class HomeSelectionController extends ChangeNotifier {
   late final VoidCallback _connectionListener;
   vpn.ConnectionState? _lastConnectionState;
   String? _selectedProviderKey;
+  String? _smartSelectingProviderKey;
   int _revision = 0;
   int _smartChainId = 0;
   int _seenCancelGeneration = 0;
@@ -114,6 +115,14 @@ class HomeSelectionController extends ChangeNotifier {
   bool get isSwitchingToSmart =>
       _selection?.smart == true &&
       (_switchingTarget != null || connection.switchingNodeId != null);
+
+  /// Идёт ли переключение активного туннеля в умном режиме для [storageKey].
+  bool isSwitchingToSmartFor(String storageKey, Subscription? subscription) {
+    if (!isSwitchingToSmart) return false;
+    return _selectedProviderKey != null
+        ? _selectedProviderKey == storageKey
+        : identical(subscription, _selection?.source);
+  }
 
   /// Идёт ручное переключение активного туннеля на выбранный сервер.
   bool get isSwitchingManually =>
@@ -173,8 +182,16 @@ class HomeSelectionController extends ChangeNotifier {
         smartOwners.single.storageKey == storageKey;
   }
 
+  /// Запущен ли сейчас умный подбор именно для провайдера [storageKey].
+  bool isSmartSelectingFor(String storageKey) =>
+      _smartSelectingProviderKey == storageKey;
+
   /// Идёт ли подключение в умном режиме именно для этого провайдера.
   bool isSmartConnectingFor(String storageKey, Subscription? subscription) {
+    if (_smartSelectingProviderKey != null &&
+        _smartSelectingProviderKey != storageKey) {
+      return false;
+    }
     final chosen = _selection;
     if (chosen == null || !chosen.smart) return false;
     return _selectedProviderKey != null
@@ -321,61 +338,82 @@ class HomeSelectionController extends ChangeNotifier {
       ]);
 
   /// Кнопка «Умный выбор»: отключает текущий умный выбор или подбирает сервер.
-  Future<SmartSelectOutcome> smartSelect(Subscription source) {
+  Future<SmartSelectOutcome> smartSelect(Subscription source) async {
     final revision = _revision;
-    return HomeSmartSelection(servers: servers, connection: connection).select(
-      source: source,
-      isAllowed: () => canSelect(source),
-      isStale: () => _disposed || _revision != revision,
-      onConnectedSwitch: (best, {protocol, relayHint, smartReason}) async {
-        final chain = _smartChainFor(best);
-        if (chain.length <= 1) {
-          select(
-            best,
-            smart: true,
-            protocol: protocol,
-            relayHint: relayHint,
-            smartReason: smartReason,
-          );
-          return;
-        }
-        unawaited(
-          _switchSmartWithFallback(
-            chain,
-            source,
-            chainId: ++_smartChainId,
-            protocol: protocol,
-            relayHint: relayHint,
-            smartReason: smartReason,
-          ),
-        );
-      },
-      onConnectNew: (best, {protocol, relayHint, smartReason}) async {
-        final chain = _smartChainFor(best);
-        if (chain.length <= 1) {
-          unawaited(
-            connectTo(
+    final ownerKey = providers.ownerOf(source)?.storageKey;
+    final previousKey = _smartSelectingProviderKey;
+    final startedHere =
+        !servers.isMeasuring && canSelect(source) && ownerKey != null;
+    if (startedHere) {
+      _smartSelectingProviderKey = ownerKey;
+      notifyListeners();
+    }
+    var handedOffToChain = false;
+    try {
+      return await HomeSmartSelection(servers: servers, connection: connection)
+          .select(
+        source: source,
+        isAllowed: () => canSelect(source),
+        isStale: () => _disposed || _revision != revision,
+        onConnectedSwitch: (best, {protocol, relayHint, smartReason}) async {
+          final chain = _smartChainFor(best);
+          if (chain.length <= 1) {
+            select(
               best,
               smart: true,
               protocol: protocol,
               relayHint: relayHint,
               smartReason: smartReason,
+            );
+            return;
+          }
+          handedOffToChain = true;
+          unawaited(
+            _switchSmartWithFallback(
+              chain,
+              source,
+              chainId: ++_smartChainId,
+              protocol: protocol,
+              relayHint: relayHint,
+              smartReason: smartReason,
             ),
           );
-          return;
-        }
-        unawaited(
-          _connectSmartWithFallback(
-            chain,
-            source,
-            chainId: ++_smartChainId,
-            protocol: protocol,
-            relayHint: relayHint,
-            smartReason: smartReason,
-          ),
-        );
-      },
-    );
+        },
+        onConnectNew: (best, {protocol, relayHint, smartReason}) async {
+          final chain = _smartChainFor(best);
+          if (chain.length <= 1) {
+            unawaited(
+              connectTo(
+                best,
+                smart: true,
+                protocol: protocol,
+                relayHint: relayHint,
+                smartReason: smartReason,
+              ),
+            );
+            return;
+          }
+          handedOffToChain = true;
+          unawaited(
+            _connectSmartWithFallback(
+              chain,
+              source,
+              chainId: ++_smartChainId,
+              protocol: protocol,
+              relayHint: relayHint,
+              smartReason: smartReason,
+            ),
+          );
+        },
+      );
+    } finally {
+      if (startedHere &&
+          !handedOffToChain &&
+          _smartSelectingProviderKey == ownerKey) {
+        _smartSelectingProviderKey = previousKey;
+        notifyListeners();
+      }
+    }
   }
 
   /// Нажатие на карточку умного выбора провайдера.
