@@ -10,6 +10,10 @@ on:
         description: 'Version tag label (optional, e.g. v1.0.0)'
         required: false
         default: ''
+      publish_existing_draft:
+        description: 'Publish an existing owner draft after a packaging-only rebuild'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,6 +34,7 @@ jobs:
     outputs:
       version_tag: ${{ steps.meta.outputs.tag }}
       signing_fingerprint: ${{ steps.verify_apk.outputs.signing_fingerprint }}
+      rebuild_tag_commit: ${{ steps.rebuild.outputs.tag_commit }}
 
     steps:
       - name: Restrict manual Android signing to the default branch
@@ -54,6 +59,31 @@ jobs:
         env:
           REQUESTED_TAG: ${{ inputs.tag }}
         run: bash .github/scripts/resolve_release_version.sh
+
+      - name: Check source for a packaging-only rebuild
+        id: rebuild
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_existing_draft
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          version=$(awk '/^version:/ {split($2, parts, /\+/); print parts[1]}' pubspec.yaml)
+          if [[ "$GITHUB_ACTOR" != "$RELEASE_OWNER" || "$TAG" != "$REQUESTED_TAG" || "$TAG" != "v$version" ]]; then
+            echo '::error::Only the owner can rebuild the existing tag for the current version.'
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "refs/tags/$TAG"
+          tag_commit=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+          if ! git diff --quiet "$tag_commit" HEAD -- . \
+            ':(exclude).github/workflows/release.yml' \
+            ':(exclude)windows/packaging/fetu_setup.iss'; then
+            echo '::error::The rebuild changes files outside the release workflow and Windows installer.'
+            exit 1
+          fi
+          printf 'tag_commit=%s\n' "$tag_commit" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java 21
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -667,7 +697,9 @@ jobs:
   publish_release:
     name: Publish GitHub Release
     needs: [build_android, build_windows, build_linux, build_macos]
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_existing_draft)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -840,23 +872,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build_android.outputs.version_tag }}
           RELEASE_OWNER: ${{ github.repository_owner }}
+          REBUILD_TAG_COMMIT: ${{ needs.build_android.outputs.rebuild_tag_commit }}
         run: |
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY/releases"
           commit=$(git rev-parse HEAD)
+          tag_commit="$commit"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag_commit="${REBUILD_TAG_COMMIT:?Missing verified tag commit}"
+            git fetch --no-tags --depth=1 origin "refs/tags/$TAG"
+            test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = "$tag_commit"
+          fi
           # The by-tag REST endpoint ignores drafts. Require exactly one draft
-          # created by the owner for this commit; never create one with the CI token.
+          # created by the owner for the tagged commit; never create one with the CI token.
           id=$(gh api --paginate "$api" | jq -ser \
-            --arg tag "$TAG" --arg owner "$RELEASE_OWNER" --arg commit "$commit" \
+            --arg tag "$TAG" --arg owner "$RELEASE_OWNER" --arg commit "$tag_commit" \
             '[.[][] | select(.tag_name == $tag)] | select(length == 1) | .[0]
             | select(.draft and (.prerelease | not) and .author.login == $owner and .target_commitish == $commit)
             | .id')
-          test "$(git ls-remote --exit-code origin "refs/tags/$TAG^{}" | cut -f1)" = "$commit"
+          test "$(git ls-remote --exit-code origin "refs/tags/$TAG^{}" | cut -f1)" = "$tag_commit"
 
           previous=$(gh api "$api/latest" --jq .tag_name)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$previous" != "$TAG"
+            test "$(printf '%s\n%s\n' "$previous" "$TAG" | sort -V | tail -n1)" = "$TAG"
+          fi
           {
             printf '\n\n## Что нового\n\n'
-            git log -1 --format=%b
+            git log -1 --format=%b "$tag_commit"
+            if [[ "$commit" != "$tag_commit" ]]; then
+              printf '\nИсходники приложения — из тега `%s`. Упаковка собрана с [исправлением](%s/%s/commit/%s).\n' \
+                "$TAG" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$commit"
+            fi
             printf '\n\n'
             gh api --method POST "$api/generate-notes" \
               -f "tag_name=$TAG" -f "previous_tag_name=$previous" --jq .body
@@ -884,8 +931,9 @@ jobs:
             > "$RUNNER_TEMP/fetu-uploaded-assets.json"
           diff -u "$RUNNER_TEMP/fetu-expected-assets.json" "$RUNNER_TEMP/fetu-uploaded-assets.json"
           python3 .github/scripts/label_release_assets.py "$TAG" --release-id "$id"
+          test "$(gh api "$api/latest" --jq .tag_name)" = "$previous"
           gh api --method PATCH "$api/$id" \
-            -F body=@release-notes.md -F draft=false -f make_latest=true --silent
+            -f "tag_name=$TAG" -F body=@release-notes.md -F draft=false -f make_latest=true --silent
           gh api "$api/$id" | jq -e --arg owner "$RELEASE_OWNER" --arg tag "$TAG" \
             '(.draft | not) and .author.login == $owner and .tag_name == $tag' >/dev/null
 

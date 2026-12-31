@@ -199,8 +199,8 @@ end;
 
 procedure ClearStaleUserProtocolKey();
 begin
-  { HKCU\Software\Classes\fetu перекрывает HKLM; при установке для всех удаляем
-    прежнюю пользовательскую запись, чтобы fetu:// всегда открывал {app}\fetu.exe. }
+  // При установке для всех удаляем старую запись fetu:// из HKCU,
+  // чтобы она не перекрывала новый путь в HKLM.
   if IsAdminInstallMode then
     RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\fetu');
 end;
