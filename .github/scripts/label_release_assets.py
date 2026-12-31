@@ -70,6 +70,7 @@ def request(url: str, token: str, method: str = "GET", payload: dict | None = No
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
+    parser.add_argument("--release-id", type=int, help="Numeric ID of an existing draft")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -79,8 +80,15 @@ def main() -> int:
         print("GH_TOKEN or GITHUB_TOKEN is required", file=sys.stderr)
         return 2
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
-    url = f"{api}/repos/{repo}/releases/tags/{urllib.parse.quote(args.tag, safe='')}"
+    release_ref = (
+        str(args.release_id)
+        if args.release_id is not None
+        else f"tags/{urllib.parse.quote(args.tag, safe='')}"
+    )
+    url = f"{api}/repos/{repo}/releases/{release_ref}"
     release = request(url, token)
+    if release["tag_name"] != args.tag:
+        raise SystemExit("Release tag does not match the requested tag.")
     assets = release.get("assets", [])
     unknown = [asset["name"] for asset in assets if label_for(asset["name"], args.tag) is None]
     if unknown:

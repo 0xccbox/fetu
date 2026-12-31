@@ -17,7 +17,7 @@ permissions:
 env:
   # Версии, для которых владелец разрешил выпускать Windows-сборку без
   # подписи. Единый список для сборки и публикации, чтобы они не разошлись.
-  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0 v1.5.1 v1.5.2 v1.5.3 v1.5.4 v1.6.0 v1.7.0 v1.8.0 v1.8.1 v1.8.2 v1.8.3 v1.8.4 v1.8.5 v1.8.6 v1.8.7 v1.8.8 v1.8.9 v1.8.10 v1.8.11 v1.9.0"
+  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0 v1.5.1 v1.5.2 v1.5.3 v1.5.4 v1.6.0 v1.7.0 v1.8.0 v1.8.1 v1.8.2 v1.8.3 v1.8.4 v1.8.5 v1.8.6 v1.8.7 v1.8.8 v1.8.9 v1.8.10 v1.8.11 v1.8.12"
 
 jobs:
   build_android:
@@ -834,42 +834,59 @@ jobs:
           (cd release-assets && sha256sum update-manifest.json update-manifest.sig >> SHA256SUMS)
           dart run tools/sign_update_manifest.dart release-assets/SHA256SUMS release-assets/SHA256SUMS.sig
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          body_path: release-notes.md
-          generate_release_notes: true
-          # Per-file .sha256 sidecars stay in the build workspace: GitHub
-          # displays each asset's SHA-256, and SHA256SUMS is published signed.
-          files: |
-            release-assets/*.apk
-            release-assets/*.exe
-            release-assets/*.zip
-            release-assets/*.deb
-            release-assets/*.rpm
-            release-assets/*.run
-            release-assets/*.pkg.tar.zst
-            release-assets/*.tar.gz
-            release-assets/fetu.db
-            release-assets/setup_fetu_repo.sh
-            release-assets/SHA256SUMS
-            release-assets/SHA256SUMS.sig
-            release-assets/update-manifest.json
-            release-assets/update-manifest.sig
-
-      - name: Publish pre-created draft as release (keep owner authorship)
+      - name: Upload and verify files before publishing the owner's draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build_android.outputs.version_tag }}
-        run: gh release edit "$TAG" --draft=false --latest
+          RELEASE_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          commit=$(git rev-parse HEAD)
+          # The by-tag REST endpoint ignores drafts. Require exactly one draft
+          # created by the owner for this commit; never create one with the CI token.
+          id=$(gh api --paginate "$api" | jq -ser \
+            --arg tag "$TAG" --arg owner "$RELEASE_OWNER" --arg commit "$commit" \
+            '[.[][] | select(.tag_name == $tag)] | select(length == 1) | .[0]
+            | select(.draft and (.prerelease | not) and .author.login == $owner and .target_commitish == $commit)
+            | .id')
+          test "$(git ls-remote --exit-code origin "refs/tags/$TAG^{}" | cut -f1)" = "$commit"
 
-      - name: Label release assets for the download list
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.build_android.outputs.version_tag }}
-        run: python3 .github/scripts/label_release_assets.py "$TAG"
+          previous=$(gh api "$api/latest" --jq .tag_name)
+          {
+            printf '\n\n## Что нового\n\n'
+            git log -1 --format=%b
+            printf '\n\n'
+            gh api --method POST "$api/generate-notes" \
+              -f "tag_name=$TAG" -f "previous_tag_name=$previous" --jq .body
+          } >> release-notes.md
+
+          shopt -s nullglob
+          files=(release-assets/*.apk release-assets/*.exe release-assets/*.zip
+                 release-assets/*.deb release-assets/*.rpm release-assets/*.run
+                 release-assets/*.pkg.tar.zst release-assets/*.tar.gz
+                 release-assets/fetu.db release-assets/setup_fetu_repo.sh
+                 release-assets/SHA256SUMS release-assets/SHA256SUMS.sig
+                 release-assets/update-manifest.json release-assets/update-manifest.sig)
+          test "${#files[@]}" -eq 17
+          for file in "${files[@]}"; do test -s "$file"; done
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')" = "$id"
+          gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+          # On a partial upload or an unexpected extra file, leave the release private.
+          sha256sum -- "${files[@]}" | jq -Rn '[inputs
+            | capture("^(?<sha>[0-9a-f]{64})  release-assets/(?<name>.+)$")
+            | {name, digest:("sha256:" + .sha), state:"uploaded"}] | sort_by(.name)' \
+            > "$RUNNER_TEMP/fetu-expected-assets.json"
+          gh api "$api/$id" --jq '[.assets[] | {name,digest,state}] | sort_by(.name)' | jq . \
+            > "$RUNNER_TEMP/fetu-uploaded-assets.json"
+          diff -u "$RUNNER_TEMP/fetu-expected-assets.json" "$RUNNER_TEMP/fetu-uploaded-assets.json"
+          python3 .github/scripts/label_release_assets.py "$TAG" --release-id "$id"
+          gh api --method PATCH "$api/$id" \
+            -F body=@release-notes.md -F draft=false -f make_latest=true --silent
+          gh api "$api/$id" | jq -e --arg owner "$RELEASE_OWNER" --arg tag "$TAG" \
+            '(.draft | not) and .author.login == $owner and .tag_name == $tag' >/dev/null
 
       - name: Publish update feed to update-feed branch
         shell: bash

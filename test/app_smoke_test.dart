@@ -21,10 +21,7 @@ void main() {
     );
   });
 
-  tearDownAll(() {
-    // Очищаем GetIt после тестов
-    GetIt.instance.reset();
-  });
+  tearDownAll(() => GetIt.instance.reset());
 
   testWidgets('Первый запуск: экран выбора режима → выбор → HomeScreen', (
     tester,
@@ -35,9 +32,30 @@ void main() {
         const [
       Locale('ru', 'RU'),
     ];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+
+    // Первый кадр уже запускает сверку с нативным VPN. Без ответа остаётся
+    // таймер ожидания getStatus, который на CI переживает окончание теста.
+    const channel = MethodChannel('com.fetu.app/method_channel');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <String>[];
+    var statusReads = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getStatus') {
+        statusReads++;
+        return 'disconnected';
+      }
+      calls.add(call.method);
+      if (call.method == 'connect') {
+        throw PlatformException(code: 'VPN_CORE_UNAVAILABLE');
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
     await tester.pumpWidget(const FetuApp());
     await tester.pumpAndSettle();
+    expect(statusReads, greaterThan(0));
 
     // Один интерфейс: приложение сразу открывает главный экран.
     // В шапке нет названия, до подключения нет «нулевой» телеметрии.
@@ -51,18 +69,6 @@ void main() {
       GetIt.instance<SettingsController>().language,
       AppLanguageMode.system,
     );
-
-    const channel = MethodChannel('com.fetu.app/method_channel');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call.method);
-      if (call.method == 'connect') {
-        throw PlatformException(code: 'VPN_CORE_UNAVAILABLE');
-      }
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
     // Без подписки форма ввода открыта сразу на главном экране — без второго окна.
     expect(find.text('Добавьте первую подписку'), findsOneWidget);
@@ -118,6 +124,5 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     connection.dispose();
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
   });
 }
