@@ -874,12 +874,13 @@ jobs:
           test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')" = "$id"
           gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
+          # Compare the same sorted JSON representation regardless of key order.
           # On a partial upload or an unexpected extra file, leave the release private.
-          sha256sum -- "${files[@]}" | jq -Rn '[inputs
+          sha256sum -- "${files[@]}" | jq -SRn '[inputs
             | capture("^(?<sha>[0-9a-f]{64})  release-assets/(?<name>.+)$")
             | {name, digest:("sha256:" + .sha), state:"uploaded"}] | sort_by(.name)' \
             > "$RUNNER_TEMP/fetu-expected-assets.json"
-          gh api "$api/$id" --jq '[.assets[] | {name,digest,state}] | sort_by(.name)' | jq . \
+          gh api "$api/$id" --jq '[.assets[] | {name,digest,state}] | sort_by(.name)' | jq -S . \
             > "$RUNNER_TEMP/fetu-uploaded-assets.json"
           diff -u "$RUNNER_TEMP/fetu-expected-assets.json" "$RUNNER_TEMP/fetu-uploaded-assets.json"
           python3 .github/scripts/label_release_assets.py "$TAG" --release-id "$id"
