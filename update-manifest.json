@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "version": "1.8.12",
+  "released_at": "2026-12-31T12:27:54Z",
+  "notes_url": "https://github.com/0xccbox/fetu/releases/tag/v1.8.12",
+  "assets": [
+    {
+      "platform": "android",
+      "arch": "arm64",
+      "file": "Fetu-android-arm64.apk",
+      "sha256": "907c789e735b7252444facefbe21c12e6e1b91dfa4dd59f53030938f1fb8c8e4",
+      "size": 56160747,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-android-arm64.apk"
+      ]
+    },
+    {
+      "platform": "android",
+      "arch": "arm64+armeabi-v7a",
+      "file": "Fetu-android-tv.apk",
+      "sha256": "a14bc2c3342a1c216a39c0600f155487750483c6822f0592a86c0c8f263a59b2",
+      "size": 95145525,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-android-tv.apk"
+      ]
+    },
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "file": "Fetu-windows-x64-setup.exe",
+      "sha256": "d8353450e6b7c263cef7a2a30566110d2cca7be2c83d72e782517cdef4785d0e",
+      "size": 68381805,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-windows-x64-setup.exe"
+      ]
+    },
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "file": "Fetu-windows-x64.zip",
+      "sha256": "5cd4531f65b917e8b137094c859d6ce4c18a67550eebc3b262ff7c977e6d14c0",
+      "size": 97206595,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-windows-x64.zip"
+      ]
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "Fetu-linux-x64.deb",
+      "sha256": "db9f01aa1ff7770c09302d68afbe54658e0ff24da003970a7c18d0f7f24e143b",
+      "size": 50039078,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-linux-x64.deb"
+      ]
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "Fetu-linux-x64.rpm",
+      "sha256": "9eb81a2b1e3ab8d3de67ac8cbc7f3b04efc7f495d1f1933ef0bd2ad8cc302d01",
+      "size": 49728748,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-linux-x64.rpm"
+      ]
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "fetu-1.8.12-1-x86_64.pkg.tar.zst",
+      "sha256": "9805cc60a1e4cd7838272f3f731bae82a1f7930b1ff4da0c1b7a68664207176d",
+      "size": 61434512,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/fetu-1.8.12-1-x86_64.pkg.tar.zst"
+      ]
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "Fetu-linux-x64.run",
+      "sha256": "1321d46637d97a70ffefce41a3df43acf02710f5263839b931accb2c4b5ee831",
+      "size": 74798517,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-linux-x64.run"
+      ]
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "Fetu-linux-x64.tar.gz",
+      "sha256": "721bab7a74dd9f41fc50942a7799ed507843743ddd9210e92507afcfea3649b9",
+      "size": 62980754,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-linux-x64.tar.gz"
+      ]
+    },
+    {
+      "platform": "macos",
+      "arch": "arm64",
+      "file": "Fetu-macos-arm64.zip",
+      "sha256": "0bdf65bb7864be03bcb991bb06d64609eb9acc1aea94e6fe621c00a05358d7aa",
+      "size": 69658464,
+      "urls": [
+        "https://github.com/0xccbox/fetu/releases/download/v1.8.12/Fetu-macos-arm64.zip"
+      ]
+    }
+  ]
+}
